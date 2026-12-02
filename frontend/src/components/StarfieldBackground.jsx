@@ -1,9 +1,15 @@
-// Fundo cósmico: aurora (roxo, rosa e azul), estrelas, mini galáxia, poeira estelar,
-// buraco negro com disco de acreção e estrelas cadentes. O desenho está em cosmosEngine.js.
+// src/components/StarfieldBackground.jsx
 import { useEffect, useRef } from 'react';
 import { createCosmos } from './cosmosEngine';
 
-export default function StarfieldBackground({ hole, galaxy, companion, nebula }) {
+export default function StarfieldBackground({
+  hole,
+  galaxy,
+  companion,
+  quasar,
+  planet,
+  mobileMode = 'balanced',
+}) {
   const mainRef = useRef(null);
   const auroraRef = useRef(null);
 
@@ -11,31 +17,36 @@ export default function StarfieldBackground({ hole, galaxy, companion, nebula })
     let raf = 0;
     let engine = null;
     let resizeTimer = 0;
-    let last = 0;
+    let lastWidth = window.innerWidth;
+    let lastHeight = window.innerHeight;
     const start = performance.now();
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     const build = () => {
       if (!mainRef.current || !auroraRef.current) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5); // limita para não pesar
+      lastWidth = window.innerWidth;
+      lastHeight = window.innerHeight;
+
       engine = createCosmos({
         canvas: mainRef.current,
         aurora: auroraRef.current,
-        width: window.innerWidth,
-        height: window.innerHeight,
-        dpr,
+        width: lastWidth,
+        height: lastHeight,
+        dpr: 1,
+        mobileMode,
         ...(hole ? { hole } : {}),
         ...(galaxy ? { galaxy } : {}),
         ...(companion ? { companion } : {}),
-        ...(nebula ? { nebula } : {}),
+        ...(quasar ? { quasar } : {}),
+        ...(planet ? { planet } : {}),
       });
-      if (reduced) engine.render(9); // quadro único, sem movimento
+
+      engine.render(reduced ? 9 : (performance.now() - start) / 1000, true);
     };
 
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
-      if (now - last < 33) return; // ~30 quadros por segundo bastam para movimentos lentos
-      last = now;
+      if (document.hidden || !engine) return;
       engine.render((now - start) / 1000);
     };
 
@@ -43,10 +54,15 @@ export default function StarfieldBackground({ hole, galaxy, companion, nebula })
     if (!reduced) raf = requestAnimationFrame(loop);
 
     const onResize = () => {
+      const nextWidth = window.innerWidth;
+      const nextHeight = window.innerHeight;
+      if (nextWidth === lastWidth && Math.abs(nextHeight - lastHeight) < 120) return;
+
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(build, 200);
+      resizeTimer = setTimeout(build, 220);
     };
-    window.addEventListener('resize', onResize);
+
+    window.addEventListener('resize', onResize, { passive: true });
 
     return () => {
       cancelAnimationFrame(raf);
@@ -54,14 +70,30 @@ export default function StarfieldBackground({ hole, galaxy, companion, nebula })
       window.removeEventListener('resize', onResize);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [mobileMode]);
 
-  const fill = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
+  const canvasStyle = {
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+  };
+
   return (
-    <div aria-hidden="true" className="fixed inset-0 pointer-events-none" style={{ zIndex: 0 }}>
-      {/* aurora em baixa resolução: ao ser ampliada fica naturalmente suave */}
-      <canvas ref={auroraRef} style={fill} />
-      <canvas ref={mainRef} style={fill} />
+    <div
+      aria-hidden="true"
+      className="fixed inset-0 pointer-events-none"
+      style={{
+        zIndex: 0,
+        backgroundColor: '#0c061c',
+        contain: 'strict',
+        transform: 'translate3d(0, 0, 0)',
+        backfaceVisibility: 'hidden',
+        willChange: 'transform',
+      }}
+    >
+      <canvas ref={auroraRef} style={canvasStyle} />
+      <canvas ref={mainRef} style={canvasStyle} />
     </div>
   );
 }
