@@ -14,32 +14,38 @@ export default function StatusMenu({ current, isFavorite, onChange, onToggleFavo
       <p className="text-white/40 text-xs px-3 pt-3 pb-1 uppercase tracking-wider">Status principal</p>
       {STATUSES.map(({ label, icon: Icon, color }) => (
         <button
+          type="button"
           key={label}
           onClick={() => onChange(current === label ? null : label)}
-          className={`flex items-center gap-2.5 w-full px-3 py-2.5 text-sm transition-all hover:bg-white/[0.06] ${current === label ? 'bg-white/[0.08]' : ''}`}
+          className={`flex items-center gap-2.5 w-full px-3 py-3 sm:py-2.5 text-sm text-left transition-all hover:bg-white/[0.06] ${current === label ? 'bg-white/[0.08]' : ''}`}
         >
-          <Icon className={`w-4 h-4 ${color}`} />
-          <span className={current === label ? 'text-white font-medium' : 'text-white/70'}>{label}</span>
-          {current === label && <Check className="ml-auto w-4 h-4 text-purple-400" />}
+          <Icon className={`w-4 h-4 flex-shrink-0 ${color}`} />
+          <span className={`truncate ${current === label ? 'text-white font-medium' : 'text-white/70'}`}>{label}</span>
+          {current === label && <Check className="ml-auto w-4 h-4 flex-shrink-0 text-purple-400" />}
         </button>
       ))}
 
       <div className="border-t border-white/[0.06] mx-3 my-1" />
       <p className="text-white/40 text-xs px-3 pb-1 uppercase tracking-wider">Adicional</p>
       <button
+        type="button"
         onClick={onToggleFavorite}
-        className={`flex items-center gap-2.5 w-full px-3 py-2.5 text-sm transition-all hover:bg-white/[0.06] ${isFavorite ? 'bg-pink-500/10' : ''}`}
+        className={`flex items-center gap-2.5 w-full px-3 py-3 sm:py-2.5 text-sm text-left transition-all hover:bg-white/[0.06] ${isFavorite ? 'bg-pink-500/10' : ''}`}
       >
-        <Heart className={`w-4 h-4 ${isFavorite ? 'text-pink-400 fill-pink-400' : 'text-pink-400/50'}`} />
-        <span className={isFavorite ? 'text-pink-300 font-medium' : 'text-white/70'}>Favorito</span>
-        {isFavorite && <Check className="ml-auto w-4 h-4 text-pink-400" />}
+        <Heart className={`w-4 h-4 flex-shrink-0 ${isFavorite ? 'text-pink-400 fill-pink-400' : 'text-pink-400/50'}`} />
+        <span className={`truncate ${isFavorite ? 'text-pink-300 font-medium' : 'text-white/70'}`}>Favorito</span>
+        {isFavorite && <Check className="ml-auto w-4 h-4 flex-shrink-0 text-pink-400" />}
       </button>
 
       {(current || isFavorite) && (
         <>
           <div className="border-t border-white/[0.06] mx-3 my-1" />
-          <button onClick={onRemove} className="flex items-center gap-2.5 w-full px-3 py-2.5 text-sm text-red-400/70 hover:text-red-400 hover:bg-red-500/10 transition-all">
-            <Trash2 className="w-4 h-4" />Remover tudo
+          <button
+            type="button"
+            onClick={onRemove}
+            className="flex items-center gap-2.5 w-full px-3 py-3 sm:py-2.5 text-sm text-left text-red-400/70 hover:text-red-400 hover:bg-red-500/10 transition-all"
+          >
+            <Trash2 className="w-4 h-4 flex-shrink-0" />Remover tudo
           </button>
         </>
       )}

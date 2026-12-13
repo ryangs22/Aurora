@@ -97,6 +97,13 @@ export default function GameDetailModal({
       .finally(() => setLoadingDetail(false));
   }, [initialGame?.id]);
 
+  // Trava o scroll da página por trás enquanto o modal está aberto
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
   const status = libEntry?.status;
   const isFavorite = !!libEntry?.favorite;
 
@@ -108,41 +115,42 @@ export default function GameDetailModal({
 
   return createPortal(
     <>
-      <div className="fixed inset-0 md:pl-64 z-[50] flex items-center justify-center p-4">
+      {/* z-[50]: abaixo do header mobile (z-[90]) e da sidebar (z-[60]), que continuam visíveis.
+          pt-[4.5rem] faz o card começar logo abaixo do header no mobile. */}
+      <div className="fixed inset-0 md:pl-64 z-[50] flex items-center justify-center px-3 pb-3 pt-[4.5rem] sm:px-4 sm:pb-4 md:pt-4">
         <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={onClose} />
 
         <div
-          className="relative w-full max-w-4xl flex flex-col rounded-3xl overflow-hidden shadow-2xl font-main"
+          className="relative w-full max-w-4xl min-w-0 flex flex-col rounded-3xl overflow-hidden shadow-2xl font-main max-h-full"
           style={{
             background: 'rgba(6,3,18,0.99)',
             border: '1px solid rgba(255,255,255,0.08)',
-            maxHeight: '90vh',
           }}
         >
-          <div className="flex justify-center pt-3 pb-1 sm:hidden flex-shrink-0">
-            <div className="w-10 h-1 rounded-full bg-white/20" />
-          </div>
-
           {/* Hero banner */}
-          <div className="relative flex-shrink-0" style={{ height: '160px' }}>
+          <div className="relative flex-shrink-0 h-32 sm:h-44">
             <img src={game?.cover} alt={game?.title} className="w-full h-full object-cover object-top" />
             <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(6,3,18,0) 0%, rgba(6,3,18,0.6) 60%, rgba(6,3,18,1) 100%)' }} />
 
-            <button onClick={onClose}
-              className="absolute top-3 right-3 p-1.5 rounded-xl bg-black/60 text-white/70 hover:text-white border border-white/10 backdrop-blur-sm transition-all">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar"
+              className="absolute top-3 right-3 p-2 rounded-xl bg-black/60 text-white/70 hover:text-white border border-white/10 backdrop-blur-sm transition-all"
+            >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="absolute bottom-3 left-4 right-12">
-              <h2 className="text-white font-black text-xl leading-tight drop-shadow-lg">{game?.title}</h2>
-              <p className="text-white/50 text-xs mt-0.5">
+            <div className="absolute bottom-3 left-4 right-14">
+              <h2 className="text-white font-black text-lg sm:text-xl leading-tight drop-shadow-lg break-words">{game?.title}</h2>
+              <p className="text-white/50 text-xs mt-0.5 truncate">
                 {platformsPreview}{platformsPreview ? ' · ' : ''}{extractYear(game)}
               </p>
             </div>
           </div>
 
           {/* Status row */}
-          <div className="flex items-center gap-2 px-4 py-3 flex-shrink-0 border-b border-white/[0.06]">
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3 flex-shrink-0 border-b border-white/[0.06]">
             {status ? (
               <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${STATUS_COLORS[status] || 'bg-white/10 text-white/60 border-white/20'}`}>
                 {status}
@@ -167,21 +175,24 @@ export default function GameDetailModal({
             )}
           </div>
 
-          {/* Tabs */}
-          <div className="flex border-b border-white/[0.06] flex-shrink-0 overflow-x-auto scrollbar-hide px-2">
+          {/* Tabs (scroll horizontal sem barra visível) */}
+          <div className="flex border-b border-white/[0.06] flex-shrink-0 overflow-x-auto px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {TABS.map(t => (
-              <button key={t.id} onClick={() => setTab(t.id)}
-                className={`px-4 py-3 text-xs font-semibold whitespace-nowrap transition-all border-b-2 flex-shrink-0 ${tab === t.id ? 'text-purple-300 border-purple-500' : 'text-white/35 border-transparent hover:text-white/60'}`}>
+              <button
+                type="button"
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`px-3 sm:px-4 py-3 text-xs font-semibold whitespace-nowrap transition-all border-b-2 flex-shrink-0 ${tab === t.id ? 'text-purple-300 border-purple-500' : 'text-white/35 border-transparent hover:text-white/60'}`}>
                 {t.label}
               </button>
             ))}
           </div>
 
           {/* Conteúdo */}
-          <div className="flex-1 overflow-y-auto p-4" style={{ WebkitOverflowScrolling: 'touch' }}>
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4" style={{ WebkitOverflowScrolling: 'touch' }}>
 
             {tab === 'info' && (
-              <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="space-y-5 sm:space-y-6 animate-in fade-in duration-300">
 
                 {/* Gêneros */}
                 <div className="flex flex-wrap gap-2">
@@ -207,19 +218,19 @@ export default function GameDetailModal({
                 </div>
 
                 {/* Data e nota */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 rounded-2xl border border-white/5 bg-white/[0.02]">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                  <div className="p-3 sm:p-4 rounded-2xl border border-white/5 bg-white/[0.02] min-w-0">
                     <p className="text-white/30 text-[10px] font-black uppercase tracking-widest mb-1 flex items-center gap-2">
-                      <Calendar className="w-3 h-3" /> Lançamento
+                      <Calendar className="w-3 h-3 flex-shrink-0" /> Lançamento
                     </p>
-                    <p className="text-white text-sm font-bold">
+                    <p className="text-white text-sm font-bold break-words">
                       {formatFullDate(game?.released) || game?.releaseYear || game?.year || 'N/A'}
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-2xl border border-white/5 bg-white/[0.02]">
+                  <div className="p-3 sm:p-4 rounded-2xl border border-white/5 bg-white/[0.02] min-w-0">
                     <p className="text-white/30 text-[10px] font-black uppercase tracking-widest mb-1 flex items-center gap-2">
-                      <Star className="w-3 h-3 text-yellow-500" /> Comunidade
+                      <Star className="w-3 h-3 text-yellow-500 flex-shrink-0" /> Comunidade
                     </p>
                     <p className="text-white text-base font-bold">
                       {game?.rating
@@ -233,7 +244,7 @@ export default function GameDetailModal({
 
                 {/* Plataformas */}
                 {game?.platforms?.length > 0 && (
-                  <div className="p-4 rounded-2xl border border-white/5 bg-white/[0.02]">
+                  <div className="p-3 sm:p-4 rounded-2xl border border-white/5 bg-white/[0.02]">
                     <p className="text-white/30 text-[10px] font-black uppercase tracking-widest mb-3 flex items-center gap-2">
                       <Monitor className="w-3 h-3" /> Sistemas Disponíveis
                     </p>
@@ -260,16 +271,19 @@ export default function GameDetailModal({
                 />
                 <div className="p-4 rounded-2xl border border-white/[0.07] bg-white/[0.03]">
                   <p className="text-white/40 text-sm mb-3 flex items-center gap-2"><Clock className="w-4 h-4" />Horas jogadas</p>
-                  <div className="flex gap-2">
+                  {/* min-w-0 no input + flex-shrink-0 no botão: o botão não vaza mais do card */}
+                  <div className="flex items-stretch gap-2">
                     <input
                       type="number" value={hours}
                       onChange={e => setHours(e.target.value)}
                       placeholder="0" min={0}
                       style={{ MozAppearance: 'textfield' }}
-                      className="flex-1 bg-white/[0.06] border border-white/10 rounded-xl px-4 py-2.5 text-white text-base focus:outline-none focus:border-purple-500/40 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      className="flex-1 min-w-0 w-full bg-white/[0.06] border border-white/10 rounded-xl px-4 py-2.5 text-white text-base focus:outline-none focus:border-purple-500/40 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                     />
-                    <button onClick={() => onSetHours(game.id, hours)}
-                      className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold transition-all">
+                    <button
+                      type="button"
+                      onClick={() => onSetHours(game.id, hours)}
+                      className="flex-shrink-0 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold transition-all">
                       Salvar
                     </button>
                   </div>
@@ -282,18 +296,20 @@ export default function GameDetailModal({
                 {libEntry?.criteria ? (
                   <div className="space-y-4">
                     <div className="flex items-center gap-3 mb-5 p-4 rounded-2xl bg-yellow-500/5 border border-yellow-500/15">
-                      <Star className="w-6 h-6 text-yellow-400 fill-yellow-400" />
+                      <Star className="w-6 h-6 text-yellow-400 fill-yellow-400 flex-shrink-0" />
                       <span className="text-white text-2xl font-black">{libEntry.rating}</span>
                       <span className="text-white/40">/10</span>
-                      <button onClick={() => setShowRating(true)}
-                        className="ml-auto text-sm text-purple-400 hover:text-purple-300 transition-colors border border-purple-500/30 px-3 py-1 rounded-lg">
+                      <button
+                        type="button"
+                        onClick={() => setShowRating(true)}
+                        className="ml-auto flex-shrink-0 text-sm text-purple-400 hover:text-purple-300 transition-colors border border-purple-500/30 px-3 py-1 rounded-lg">
                         Editar
                       </button>
                     </div>
                     {Object.entries(libEntry.criteria).map(([c, v]) => (
                       <div key={c} className="flex items-center justify-between gap-3 py-2 border-b border-white/[0.05]">
-                        <span className="text-white/60 text-sm flex-1">{c}</span>
-                        <div className="flex items-center gap-2">
+                        <span className="text-white/60 text-sm flex-1 min-w-0 break-words">{c}</span>
+                        <div className="flex items-center gap-2 flex-shrink-0">
                           <span className="text-white/40 text-xs">{v}</span>
                           <HalfStars value={v} size="sm" />
                         </div>
@@ -301,15 +317,17 @@ export default function GameDetailModal({
                     ))}
                     {libEntry.comment && (
                       <div className="mt-4 p-4 rounded-2xl bg-white/[0.04] border border-white/[0.06]">
-                        <p className="text-white/50 italic text-sm">"{libEntry.comment}"</p>
+                        <p className="text-white/50 italic text-sm break-words">"{libEntry.comment}"</p>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div className="text-center py-12">
+                  <div className="text-center py-10 sm:py-12">
                     <Star className="w-14 h-14 text-white/10 mx-auto mb-4" />
                     <p className="text-white/40 mb-5">Ainda não avaliou este jogo</p>
-                    <button onClick={() => setShowRating(true)}
+                    <button
+                      type="button"
+                      onClick={() => setShowRating(true)}
                       className="px-8 py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-semibold transition-all">
                       Avaliar agora
                     </button>
@@ -338,14 +356,15 @@ export default function GameDetailModal({
                 {lists?.map(list => {
                   const inList = list.gameIds.includes(game.id);
                   return (
-                    <div key={list.id} className="flex items-center justify-between p-4 rounded-2xl border border-white/[0.07] bg-white/[0.03]">
-                      <div>
-                        <p className="text-white/80 font-medium text-sm">{list.name}</p>
+                    <div key={list.id} className="flex items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl border border-white/[0.07] bg-white/[0.03]">
+                      <div className="min-w-0">
+                        <p className="text-white/80 font-medium text-sm truncate">{list.name}</p>
                         <p className="text-white/30 text-xs">{list.gameIds.length} jogos</p>
                       </div>
                       <button
+                        type="button"
                         onClick={() => inList ? onRemoveFromList(list.id, game.id) : onAddToList(list.id, game.id)}
-                        className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${inList ? 'bg-red-500/15 text-red-400 hover:bg-red-500/25' : 'bg-purple-500/15 text-purple-300 hover:bg-purple-500/25'}`}>
+                        className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-medium transition-all ${inList ? 'bg-red-500/15 text-red-400 hover:bg-red-500/25' : 'bg-purple-500/15 text-purple-300 hover:bg-purple-500/25'}`}>
                         {inList ? 'Remover' : 'Adicionar'}
                       </button>
                     </div>
