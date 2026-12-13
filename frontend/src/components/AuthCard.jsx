@@ -3,8 +3,8 @@ import { useAuth } from '../lib/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, ArrowLeft, Mail, Lock, User, Loader2, Sparkles } from 'lucide-react';
 
-const INPUT_CLASSES = "w-full bg-white/[0.06] border border-white/[0.1] rounded-xl px-4 py-3 pl-11 text-white placeholder-white/30 text-sm focus:outline-none focus:border-purple-500/50 focus:bg-white/[0.08] focus:ring-1 focus:ring-purple-500/20 transition-all duration-300";
-const BUTTON_CLASSES = "w-full py-3 rounded-xl font-semibold text-sm tracking-wide transition-all duration-300 disabled:opacity-50";
+const INPUT_CLASSES = "w-full bg-white/[0.06] border border-white/[0.1] rounded-xl px-4 py-2.5 sm:py-3 pl-11 text-white placeholder-white/30 text-sm focus:outline-none focus:border-purple-500/50 focus:bg-white/[0.08] focus:ring-1 focus:ring-purple-500/20 transition-all duration-300";
+const BUTTON_CLASSES = "w-full py-2.5 sm:py-3 rounded-xl font-semibold text-sm tracking-wide transition-all duration-300 disabled:opacity-50";
 
 function InputField({ icon: Icon, type = "text", placeholder, value, onChange, showToggle, onToggle, toggleState }) {
   return (
@@ -57,7 +57,7 @@ export default function AuthCard() {
     setLoading(true);
 
     const formData = new URLSearchParams();
-    formData.append('username', loginEmail); 
+    formData.append('username', loginEmail);
     formData.append('password', loginPassword);
 
     try {
@@ -162,9 +162,9 @@ export default function AuthCard() {
   };
 
   return (
-    <div className="w-full max-w-md mx-auto px-4">
+    <div className="w-full max-w-md mx-auto px-0 sm:px-4">
       <motion.div
-        className="relative backdrop-blur-2xl bg-white/[0.04] border border-white/[0.08] rounded-2xl p-8 shadow-2xl shadow-purple-900/10"
+        className="relative backdrop-blur-2xl bg-white/[0.04] border border-white/[0.08] rounded-2xl p-5 sm:p-8 shadow-2xl shadow-purple-900/10"
         initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
       >
         <div className="absolute -inset-1 bg-gradient-to-b from-purple-600/10 via-transparent to-blue-600/5 rounded-2xl blur-xl -z-10" />
@@ -172,11 +172,11 @@ export default function AuthCard() {
         <AnimatePresence mode="wait">
           {mode === 'login' && (
             <motion.form key="login" variants={pageVariants} initial="initial" animate="animate" exit="exit"
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} onSubmit={handleLogin} className="space-y-5"
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} onSubmit={handleLogin} className="space-y-4 sm:space-y-5"
             >
-              <div className="text-center mb-2">
-                <h2 className="text-xl font-bold text-white tracking-tight">A AURORA do universo lhe aguarda</h2>
-                <p className="text-white/35 text-sm mt-1">Entre na sua conta</p>
+              <div className="text-center mb-1 sm:mb-2">
+                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">A AURORA do universo lhe aguarda</h2>
+                <p className="text-white/35 text-xs sm:text-sm mt-1">Entre na sua conta</p>
               </div>
 
               <InputField icon={Mail} type="email" placeholder="Email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} />
@@ -190,7 +190,7 @@ export default function AuthCard() {
                 {loading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "Entrar"}
               </button>
 
-              <p className="text-center text-white/30 text-sm">Não tem uma conta?{' '}
+              <p className="text-center text-white/30 text-xs sm:text-sm">Não tem uma conta?{' '}
                 <button type="button" onClick={() => setMode('signup')} className="text-purple-400 hover:text-purple-300 font-medium transition-colors">Criar conta</button>
               </p>
             </motion.form>
@@ -198,11 +198,11 @@ export default function AuthCard() {
 
           {mode === 'signup' && (
             <motion.form key="signup" variants={pageVariants} initial="initial" animate="animate" exit="exit"
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} onSubmit={handleSignup} className="space-y-5"
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} onSubmit={handleSignup} className="space-y-4 sm:space-y-5"
             >
-              <div className="text-center mb-2">
-                <h2 className="text-xl font-bold text-white tracking-tight">Criar conta</h2>
-                <p className="text-white/35 text-sm mt-1">Junte-se a AURORA</p>
+              <div className="text-center mb-1 sm:mb-2">
+                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">Criar conta</h2>
+                <p className="text-white/35 text-xs sm:text-sm mt-1">Junte-se a AURORA</p>
               </div>
 
               <InputField icon={User} placeholder="Nome de usuário" value={signupName} onChange={(e) => setSignupName(e.target.value)} />
@@ -215,25 +215,25 @@ export default function AuthCard() {
                 )}
               </button>
 
-              <p className="text-center text-white/30 text-sm">Já tem uma conta?{' '}
+              <p className="text-center text-white/30 text-xs sm:text-sm">Já tem uma conta?{' '}
                 <button type="button" onClick={() => setMode('login')} className="text-purple-400 hover:text-purple-300 font-medium transition-colors">Entrar</button>
               </p>
             </motion.form>
           )}
 
           {mode === 'forgot' && (
-            <motion.div key="forgot" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} className="space-y-5">
-              <button type="button" onClick={() => setMode('login')} className="flex items-center gap-1.5 text-white/40 hover:text-white/70 text-sm transition-colors mb-2">
+            <motion.div key="forgot" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} className="space-y-4 sm:space-y-5">
+              <button type="button" onClick={() => setMode('login')} className="flex items-center gap-1.5 text-white/40 hover:text-white/70 text-sm transition-colors mb-1 sm:mb-2">
                 <ArrowLeft className="w-4 h-4" />Voltar
               </button>
 
-              <div className="text-center mb-2">
-                <h2 className="text-xl font-bold text-white tracking-tight">Recuperar senha</h2>
-                <p className="text-white/35 text-sm mt-1">{codeSent ? "Insira o código e a nova senha" : "Informe seu email para receber o código"}</p>
+              <div className="text-center mb-1 sm:mb-2">
+                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">Recuperar senha</h2>
+                <p className="text-white/35 text-xs sm:text-sm mt-1">{codeSent ? "Insira o código e a nova senha" : "Informe seu email para receber o código"}</p>
               </div>
 
               {!codeSent ? (
-                <form onSubmit={handleSendCode} className="space-y-5">
+                <form onSubmit={handleSendCode} className="space-y-4 sm:space-y-5">
                   <InputField icon={Mail} type="email" placeholder="Seu email" value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
                   <button type="submit" disabled={loading} className={`${BUTTON_CLASSES} bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-900/25`}>
                     {loading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "Enviar código"}
@@ -242,8 +242,8 @@ export default function AuthCard() {
               ) : (
                 <motion.form initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} onSubmit={handleResetPw} className="space-y-4">
                   <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-500/10 border border-green-500/20">
-                    <Mail className="w-4 h-4 text-green-400" />
-                    <span className="text-green-300/80 text-xs">Código enviado para {forgotEmail}</span>
+                    <Mail className="w-4 h-4 text-green-400 flex-shrink-0" />
+                    <span className="text-green-300/80 text-xs break-all">Código enviado para {forgotEmail}</span>
                   </div>
 
                   <div className="relative group">

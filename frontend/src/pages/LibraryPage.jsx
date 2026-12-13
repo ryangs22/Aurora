@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import GameCard from '../components/games/GameCard';
 import GameDetailModal from '../components/games/GameDetailModal';
+import PageHeader from '../components/layout/PageHeader';
 import { STATUSES } from '../components/games/StatusMenu';
 import { Library, Search } from 'lucide-react';
 
@@ -48,18 +49,20 @@ export default function LibraryPage({ appState }) {
   const totalInLib = Object.values(state.library).filter(entry => entry?.status && entry?.game).length;
 
   return (
-    <div className="p-6 font-main">
-      <div className="mb-8">
-        <h1 className="text-white text-3xl font-bold mb-2 tracking-tight">Minha Biblioteca</h1>
-        <p className="text-white/40 text-sm">
-          {totalInLib} jogo{totalInLib !== 1 ? 's' : ''} rastreado{totalInLib !== 1 ? 's' : ''} entre as estrelas
-        </p>
-      </div>
+    <div className="p-4 sm:p-6 font-main">
+      <PageHeader
+        className="mb-5 sm:mb-8"
+        icon={Library}
+        iconClassName="from-indigo-500 to-purple-600 shadow-indigo-500/20"
+        title="Minha Biblioteca"
+        subtitle={`${totalInLib} jogo${totalInLib !== 1 ? 's' : ''} rastreado${totalInLib !== 1 ? 's' : ''} entre as estrelas`}
+      />
 
-      <div className="flex flex-wrap items-center gap-3 mb-8">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-5 sm:mb-8">
         <button
+          type="button"
           onClick={() => setFilterStatus('')}
-          className={`px-5 py-2 rounded-full text-sm font-medium border transition-all ${
+          className={`px-3.5 sm:px-5 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-medium border transition-all ${
             !filterStatus 
               ? 'bg-purple-500/20 text-purple-300 border-purple-500/40' 
               : 'bg-white/[0.03] text-white/40 border-white/[0.08] hover:text-white/60 hover:bg-white/[0.05]'
@@ -70,20 +73,22 @@ export default function LibraryPage({ appState }) {
 
         {STATUSES.map(({ label, icon: Icon, color }) => (
           <button
+            type="button"
             key={label}
             onClick={() => setFilterStatus(filterStatus === label ? '' : label)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium border transition-all ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-medium border transition-all ${
               filterStatus === label 
                 ? 'bg-white/[0.1] text-white border-white/20' 
                 : 'bg-white/[0.03] text-white/40 border-white/[0.08] hover:text-white/60 hover:bg-white/[0.05]'
             }`}
           >
-            <Icon className={`w-4 h-4 ${color}`} />
+            <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${color}`} />
             {label}
           </button>
         ))}
 
-        <div className="ml-auto relative min-w-[240px]">
+        {/* Mobile: ocupa a linha toda. Desktop: alinhado à direita */}
+        <div className="relative w-full sm:w-auto sm:ml-auto sm:min-w-[240px] mt-1 sm:mt-0">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
           <input
             value={searchQ}
@@ -95,9 +100,9 @@ export default function LibraryPage({ appState }) {
       </div>
 
       {libraryGames.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-32 text-center">
-          <Library className="w-16 h-16 text-white/5 mb-4" />
-          <p className="text-white/30 text-lg font-medium">
+        <div className="flex flex-col items-center justify-center py-16 sm:py-32 text-center px-4">
+          <Library className="w-12 h-12 sm:w-16 sm:h-16 text-white/5 mb-4" />
+          <p className="text-white/30 text-base sm:text-lg font-medium">
             {searchQ ? `Nenhum sinal de "${searchQ}"` : 'Sua biblioteca está vazia'}
           </p>
           <p className="text-white/15 text-sm mt-1 max-w-xs">
@@ -105,7 +110,7 @@ export default function LibraryPage({ appState }) {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-6">
           {libraryGames.map(game => (
             <GameCard 
               key={game.id} 

@@ -116,3 +116,23 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
 }
+
+/* Ajustes mobile */
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+button,
+[role="button"],
+a {
+  touch-action: manipulation;
+}
+
+img {
+  max-width: 100%;
+}

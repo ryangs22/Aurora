@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Search, Library, ListMusic, User, TrendingUp, LogOut, Menu, X, Sparkles, Zap, Award } from 'lucide-react';
 import StarfieldBackground from '../StarfieldBackground';
 import AuroraLogo from './AuroraLogo';
@@ -16,6 +16,7 @@ function NavLink({ item, active, onSelect }) {
   const Icon = item.icon;
   return (
     <button
+      type="button"
       onClick={() => onSelect(item.id)}
       className={`flex items-center gap-3 w-full px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${active
         ? 'bg-purple-600/25 text-purple-300 border border-purple-500/30'
@@ -33,11 +34,11 @@ function RankTag({ rank, nextRank, count, prefix = '', icon: Icon }) {
   return (
     <div>
       <div
-        className="px-2.5 py-1.5 rounded-lg border flex items-center justify-between text-[10px] font-black uppercase tracking-widest"
+        className="px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-widest"
         style={{ borderColor: `${rank.color}30`, background: `${rank.color}10`, color: rank.color }}
       >
-        <span className="flex items-center gap-1.5"><Icon className="w-3 h-3" />{prefix}{rank.name}</span>
-        <span className="text-white/30 font-bold">{nextRank ? `${count}/${nextRank.min}` : 'Máx'}</span>
+        <span className="flex items-center gap-1.5 min-w-0"><Icon className="w-3 h-3 flex-shrink-0" /><span className="truncate">{prefix}{rank.name}</span></span>
+        <span className="text-white/30 font-bold flex-shrink-0">{nextRank ? `${count}/${nextRank.min}` : 'Máx'}</span>
       </div>
       <div className="h-1 mt-1.5 rounded-full bg-white/5 overflow-hidden">
         <div
@@ -49,14 +50,16 @@ function RankTag({ rank, nextRank, count, prefix = '', icon: Icon }) {
   );
 }
 
-function SidebarContent({ user, info, currentPage, onNavigate, onLogout }) {
+function SidebarContent({ user, info, currentPage, onNavigate, onLogout, showLogo = true }) {
   const { stats, libRank, libNext, title, titleNext } = info;
   return (
     <div className="flex flex-col h-full p-4 overflow-y-auto">
-      <div className="flex items-center gap-2.5 mb-8 px-2">
-        <Sparkles className="w-5 h-5 text-purple-400" />
-        <AuroraLogo className="text-2xl tracking-[0.12em]" />
-      </div>
+      {showLogo && (
+        <div className="flex items-center gap-2.5 mb-8 px-2">
+          <Sparkles className="w-5 h-5 text-purple-400" />
+          <AuroraLogo className="text-2xl tracking-[0.12em]" />
+        </div>
+      )}
 
       <nav className="flex flex-col gap-1">
         {NAV_ITEMS.map(item => (
@@ -68,6 +71,7 @@ function SidebarContent({ user, info, currentPage, onNavigate, onLogout }) {
       <div className="mt-auto pt-4">
         <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3">
           <button
+            type="button"
             onClick={() => onNavigate('profile')}
             className="flex items-center gap-3 w-full text-left group"
             title="Abrir perfil"
@@ -112,6 +116,7 @@ function SidebarContent({ user, info, currentPage, onNavigate, onLogout }) {
         </div>
 
         <button
+          type="button"
           onClick={onLogout}
           className="flex items-center gap-2 w-full mt-3 px-4 py-2 rounded-xl text-white/30 hover:text-red-400 hover:bg-red-500/10 text-sm transition-all duration-200"
         >
@@ -153,10 +158,23 @@ export default function AppShell({ user, library, onLogout, currentPage, onNavig
     };
   }, [library]);
 
+  // Trava o scroll do fundo e permite fechar com Esc enquanto o menu mobile está aberto
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape') setMobileOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [mobileOpen]);
+
   const handleNavigate = (id) => { onNavigate(id); setMobileOpen(false); };
 
   return (
-    <div className="relative min-h-screen bg-black overflow-hidden">
+    <div className="relative min-h-[100dvh] bg-black overflow-x-hidden">
       <StarfieldBackground />
       {/* Nebulosas */}
       <div className="fixed inset-0 pointer-events-none" style={{ zIndex: 1 }}>
@@ -172,28 +190,37 @@ export default function AppShell({ user, library, onLogout, currentPage, onNavig
         <SidebarContent user={user} info={info} currentPage={currentPage} onNavigate={handleNavigate} onLogout={onLogout} />
       </aside>
 
-      {/* Mobile header */}
-      <header className="md:hidden fixed top-0 left-0 right-0 z-[60] flex items-center justify-between px-4 py-3"
+      {/* Mobile header: altura fixa (h-16) e acima do overlay (z-[90]) */}
+      <header className="md:hidden fixed top-0 left-0 right-0 z-[90] h-16 flex items-center justify-between pl-4 pr-3"
         style={{ background: 'rgba(8,4,20,0.85)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-        <AuroraLogo className="text-xl tracking-[0.12em]" />
-        <button onClick={() => setMobileOpen(!mobileOpen)} className="text-white/60 hover:text-white p-2 -mr-1 touch-manipulation">
+        {/* pointer-events-none: nada do logo (estrelas/canvas) pode interceptar cliques */}
+        <div className="flex items-center h-full pointer-events-none select-none">
+          <AuroraLogo className="text-xl tracking-[0.12em]" />
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(prev => !prev)}
+          aria-label={mobileOpen ? 'Fechar menu' : 'Abrir menu'}
+          aria-expanded={mobileOpen}
+          className="relative z-10 flex items-center justify-center w-11 h-11 rounded-xl text-white/60 hover:text-white active:bg-white/10 transition-colors touch-manipulation"
+        >
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
       </header>
 
-      {/* Mobile sidebar overlay */}
+      {/* Mobile sidebar overlay (abaixo do header) */}
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-[70]">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute left-0 top-0 h-full w-64 z-[80]"
+          <aside className="absolute left-0 top-0 h-full w-64 max-w-[85vw] pt-16 z-[80]"
             style={{ background: 'rgba(8,4,20,0.95)', backdropFilter: 'blur(20px)', borderRight: '1px solid rgba(255,255,255,0.08)' }}>
-            <SidebarContent user={user} info={info} currentPage={currentPage} onNavigate={handleNavigate} onLogout={onLogout} />
+            <SidebarContent user={user} info={info} currentPage={currentPage} onNavigate={handleNavigate} onLogout={onLogout} showLogo={false} />
           </aside>
         </div>
       )}
 
       {/* Main content */}
-      <main className="md:ml-60 relative z-10 min-h-screen pt-16 md:pt-0">
+      <main className="md:ml-60 relative z-10 min-h-[100dvh] pt-16 md:pt-0">
         {children}
       </main>
     </div>

@@ -31,13 +31,13 @@ export default function Landing() {
   }, [isAuthenticated]);
 
   const handleSairDoSistema = () => {
-    appState.logout(); 
-    logout();          
-    localStorage.setItem('noctis_current_tab', 'search'); 
-    setCurrentPage('search'); 
+    appState.logout();
+    logout();
+    localStorage.setItem('noctis_current_tab', 'search');
+    setCurrentPage('search');
   };
 
-  if (isAuthenticated) { 
+  if (isAuthenticated) {
     const renderPage = () => {
       switch (currentPage) {
         case 'search':   return <SearchPage appState={appState} />;
@@ -83,9 +83,9 @@ export default function Landing() {
 
       <div className="fixed inset-0 bg-gradient-to-b from-transparent via-black/30 to-black/80 pointer-events-none" style={{ zIndex: 2 }} />
 
-      <div className="relative flex flex-col items-center w-full py-12 px-4" style={{ zIndex: 3 }}>
+      <div className="relative flex flex-col items-center w-full py-8 sm:py-12 px-4" style={{ zIndex: 3 }}>
         <motion.div
-          className="mb-10 text-center"
+          className="mb-6 sm:mb-10 text-center"
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
@@ -103,7 +103,7 @@ export default function Landing() {
           </motion.div>
         </div>
 
-        <p className="mt-10 text-white/15 text-xs tracking-widest">
+        <p className="mt-8 sm:mt-10 w-full max-w-xs sm:max-w-none text-center text-white/15 text-[10px] sm:text-xs tracking-widest leading-relaxed">
           © 2026 AURORA — Rastreie suas conquistas entre as estrelas
         </p>
       </div>
