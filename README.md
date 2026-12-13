@@ -4,7 +4,6 @@
 
 # 🌌 AURORA 🌌
 ### *Rastreie suas conquistas entre as estrelas*
-### *⚠️ ATUALIZAÇÃO GRAVE: TRANSIÇÃO DE API (RAWG -> IGDB) DEVIDO AO SITE FORA DO AR (ERRO 522) ⚠️*
 
 <br/>
 
@@ -15,7 +14,7 @@
 ![Stack](https://img.shields.io/badge/Frontend-React-61DAFB?style=for-the-badge&logo=react)
 ![Stack](https://img.shields.io/badge/Estilo-Tailwind_CSS-38BDF8?style=for-the-badge&logo=tailwindcss)
 ![Stack](https://img.shields.io/badge/Backend-FastAPI-009688?style=for-the-badge&logo=fastapi)
-![Stack](https://img.shields.io/badge/Banco-SQLite-003B57?style=for-the-badge&logo=sqlite)
+![Stack](https://img.shields.io/badge/Banco-Neon_(PostgreSQL)-00E599?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Stack](https://img.shields.io/badge/API-IGDB-9147FF?style=for-the-badge)
 
 </div>
