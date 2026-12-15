@@ -34,11 +34,10 @@ export default function GameCard({ game, libraryEntry, onClick }) {
       tabIndex={0}
       onClick={() => onClick(game)}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(game); } }}
-      className="group relative flex flex-col h-full min-w-0 cursor-pointer overflow-hidden rounded-xl border border-white/[0.07] hover:border-purple-500/30 transition-all duration-300 md:hover:scale-[1.02] hover:shadow-xl hover:shadow-purple-900/20"
-      style={{ background: 'rgba(15,8,35,0.6)', backdropFilter: 'blur(10px)' }}
+      className="group relative flex flex-col h-full min-w-0 cursor-pointer overflow-hidden rounded-xl bg-[#0f0823] border border-white/[0.07] hover:border-purple-500/30 transition-all duration-300 md:hover:-translate-y-1 hover:shadow-xl hover:shadow-purple-900/20"
     >
       {/* Capa */}
-      <div className="relative w-full aspect-[2/2.8] overflow-hidden bg-white/[0.03] flex-shrink-0">
+      <div className="relative w-full aspect-[2/2.8] overflow-hidden bg-[#0f0823] flex-shrink-0">
         {hasCover ? (
           <img
             src={game.cover}
@@ -54,7 +53,7 @@ export default function GameCard({ game, libraryEntry, onClick }) {
           </div>
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0f0823] via-transparent to-transparent pointer-events-none" />
 
         {/* Badges: menores no mobile e nunca maiores que a capa */}
         <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 flex flex-col gap-1 items-end max-w-[85%]">
@@ -79,7 +78,7 @@ export default function GameCard({ game, libraryEntry, onClick }) {
       </div>
 
       {/* Informações */}
-      <div className="flex-1 min-w-0 p-2.5 sm:p-3">
+      <div className="relative z-10 -mt-px flex-1 min-w-0 bg-[#0f0823] p-2.5 sm:p-3">
         <h3 className="text-white text-[13px] sm:text-sm font-semibold truncate group-hover:text-purple-200 transition-colors">{game.title}</h3>
 
         <p className="text-white/40 text-[11px] sm:text-xs mt-0.5 truncate">
