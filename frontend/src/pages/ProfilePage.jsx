@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { 
   Star, Clock, Trophy, GamepadIcon, Edit2, Check, X, Camera, 
-  TrendingUp, TrendingDown, Award, Heart, Eye, EyeOff, Zap, User
+  TrendingUp, TrendingDown, Award, Heart, Eye, EyeOff, Zap, User, Loader2
 } from 'lucide-react';
 import { LIB_RANKS, RATING_TITLES, getRank, getNextRank } from '../lib/ranks';
 import PageHeader from '../components/layout/PageHeader';
@@ -141,6 +141,7 @@ export default function ProfilePage({ appState }) {
   const ratedGames = inLib.filter(g => g.rating !== undefined && g.rating !== null && Number(g.rating) > 0);
   const ratedCount = ratedGames.length;
   const libCount = inLib.length;
+  const syncingEmpty = !!appState.syncing && libCount === 0;
 
   const libRank = getRank(LIB_RANKS, libCount);
   const ratingTitle = getRank(RATING_TITLES, ratedCount);
@@ -150,7 +151,6 @@ export default function ProfilePage({ appState }) {
   const genreCount = {};
   inLib.forEach(g => {
     const gameData = g.game || g.gameInfo || g; 
-    
     const genresArray = gameData.genres || [];
     
     if (Array.isArray(genresArray)) {
@@ -236,7 +236,7 @@ export default function ProfilePage({ appState }) {
 
                 <div className="pt-4 border-t border-white/10 space-y-3">
                   <h4 className="text-white/60 text-xs uppercase tracking-widest font-bold flex items-center gap-2">
-                      Segurança
+                    Segurança
                   </h4>
                   <div>
                     <label className="text-white/40 text-[10px] uppercase tracking-widest font-bold mb-1 block">Nova Senha (opcional)</label>
@@ -291,8 +291,6 @@ export default function ProfilePage({ appState }) {
               </div>
             ) : (
               <div className="w-full flex flex-col items-center md:items-start">
-                {/* O lápis fica em posição absoluta ao lado do nome: o nome fica
-                    exatamente centralizado no mobile e o ícone não desloca o texto. */}
                 <div className="relative max-w-[calc(100%-2.5rem)]">
                   <h2 className="text-white font-black text-3xl sm:text-4xl tracking-tighter break-words">{user.name}</h2>
                   <button
@@ -327,80 +325,89 @@ export default function ProfilePage({ appState }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <StatCard icon={GamepadIcon} label="Na Biblioteca" value={libCount} color="text-blue-400" />
-        <StatCard icon={Check} label="Concluídos" value={byStatus('Jogado').length} color="text-green-400" />
-        <StatCard icon={Award} label="Platinados" value={byStatus('Platinado').length} color="text-purple-400" />
-        <StatCard icon={Trophy} label="Conquistas" value={totalAchs} color="text-yellow-400" />
-        <StatCard icon={Clock} label="Tempo de Voo" value={`${Math.round(totalHours)}h`} color="text-cyan-400" />
-        <StatCard icon={Heart} label="Favoritos" value={favorites.length} color="text-pink-400" />
-        <StatCard icon={Star} label="Avaliações" value={ratedCount} color="text-amber-400" />
-        <StatCard icon={X} label="Perdidos" value={byStatus('Abandonado').length} color="text-red-400" />
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
-        <div className="space-y-3 sm:space-y-4">
-          <h3 className="text-white/40 text-[10px] uppercase tracking-[0.2em] font-bold px-2">Registros de Elite</h3>
-          {bestGame && (
-            <div className="p-3 sm:p-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 flex gap-3 sm:gap-4 items-center group transition-all hover:bg-amber-500/10">
-              <img 
-                src={bestGameData.cover || placeholderImage} 
-                alt={bestGameData.title} 
-                className="w-14 h-[4.5rem] sm:w-16 sm:h-20 flex-shrink-0 object-cover rounded-xl shadow-2xl transition-transform group-hover:scale-105" 
-              />
-              <div className="min-w-0">
-                <p className="text-amber-400/60 text-[10px] font-black uppercase tracking-widest mb-1 flex items-center gap-1.5">
-                  <Star className="w-3 h-3 fill-amber-400 flex-shrink-0" /> Preferência Máxima
-                </p>
-                <h4 className="text-white font-bold text-base sm:text-lg leading-tight break-words">{bestGameData.title || "Título Desconhecido"}</h4>
-                <p className="text-amber-200 text-sm font-black mt-1">{bestGame.rating}<span className="text-amber-200/40">/10</span></p>
-              </div>
-            </div>
-          )}
-         {worstGame && (
-            <div className="p-3 sm:p-4 rounded-2xl border border-red-500/20 bg-red-500/5 flex gap-3 sm:gap-4 items-center group transition-all hover:bg-red-500/10">
-              <img 
-                src={worstGameData.cover || placeholderImage} 
-                alt={worstGameData.title} 
-                className="w-14 h-[4.5rem] sm:w-16 sm:h-20 flex-shrink-0 object-cover rounded-xl shadow-2xl opacity-60 grayscale group-hover:grayscale-0 transition-all" 
-              />
-              <div className="min-w-0">
-                <p className="text-red-400/60 text-[10px] font-black uppercase tracking-widest mb-1 flex items-center gap-1.5">
-                  <TrendingDown className="w-3 h-3 flex-shrink-0" /> Baixa Sincronia
-                </p>
-                <h4 className="text-white/60 font-bold text-base sm:text-lg leading-tight break-words group-hover:text-white transition-colors">{worstGameData.title || "Título Desconhecido"}</h4>
-                <p className="text-red-400/80 text-sm font-black mt-1">{worstGame.rating}<span className="text-red-400/30">/10</span></p>
-              </div>
-            </div>
-          )}
+      {syncingEmpty ? (
+        <div className="flex flex-col items-center justify-center py-16 sm:py-32 text-center px-4">
+          <Loader2 className="w-10 h-10 sm:w-12 sm:h-12 text-purple-500 animate-spin mb-4" />
+          <p className="text-white/40 font-bold uppercase tracking-widest text-[10px] sm:text-xs">Sincronizando suas estatísticas...</p>
         </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+            <StatCard icon={GamepadIcon} label="Na Biblioteca" value={libCount} color="text-blue-400" />
+            <StatCard icon={Check} label="Concluídos" value={byStatus('Jogado').length} color="text-green-400" />
+            <StatCard icon={Award} label="Platinados" value={byStatus('Platinado').length} color="text-purple-400" />
+            <StatCard icon={Trophy} label="Conquistas" value={totalAchs} color="text-yellow-400" />
+            <StatCard icon={Clock} label="Tempo de Voo" value={`${Math.round(totalHours)}h`} color="text-cyan-400" />
+            <StatCard icon={Heart} label="Favoritos" value={favorites.length} color="text-pink-400" />
+            <StatCard icon={Star} label="Avaliações" value={ratedCount} color="text-amber-400" />
+            <StatCard icon={X} label="Perdidos" value={byStatus('Abandonado').length} color="text-red-400" />
+          </div>
 
-        <div className="space-y-3 sm:space-y-4">
-          <h3 className="text-white/40 text-[10px] uppercase tracking-[0.2em] font-bold px-2">Análise de Dados</h3>
-          <div className="grid grid-cols-1 gap-3 sm:gap-4">
-            <div className="p-4 sm:p-6 rounded-3xl border border-white/[0.05] bg-white/[0.02]">
-              <div className="flex items-center gap-3 sm:gap-4">
-                <div className="p-2.5 sm:p-3 rounded-2xl bg-purple-500/20 text-purple-400 flex-shrink-0"><TrendingUp className="w-5 h-5 sm:w-6 sm:h-6" /></div>
-                <div className="min-w-0">
-                  <p className="text-white/30 text-[10px] uppercase font-black tracking-widest">Gênero Predominante</p>
-                  <p className="text-white text-xl sm:text-2xl font-black break-words">{favGenre}</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+            <div className="space-y-3 sm:space-y-4">
+              <h3 className="text-white/40 text-[10px] uppercase tracking-[0.2em] font-bold px-2">Registros de Elite</h3>
+              {bestGame && (
+                <div className="p-3 sm:p-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 flex gap-3 sm:gap-4 items-center group transition-all hover:bg-amber-500/10">
+                  <img 
+                    src={bestGameData.cover || placeholderImage} 
+                    alt={bestGameData.title} 
+                    className="w-14 h-[4.5rem] sm:w-16 sm:h-20 flex-shrink-0 object-cover rounded-xl shadow-2xl transition-transform group-hover:scale-105" 
+                  />
+                  <div className="min-w-0">
+                    <p className="text-amber-400/60 text-[10px] font-black uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                      <Star className="w-3 h-3 fill-amber-400 flex-shrink-0" /> Preferência Máxima
+                    </p>
+                    <h4 className="text-white font-bold text-base sm:text-lg leading-tight break-words">{bestGameData.title || "Título Desconhecido"}</h4>
+                    <p className="text-amber-200 text-sm font-black mt-1">{bestGame.rating}<span className="text-amber-200/40">/10</span></p>
+                  </div>
                 </div>
-              </div>
+              )}
+              {worstGame && (
+                <div className="p-3 sm:p-4 rounded-2xl border border-red-500/20 bg-red-500/5 flex gap-3 sm:gap-4 items-center group transition-all hover:bg-red-500/10">
+                  <img 
+                    src={worstGameData.cover || placeholderImage} 
+                    alt={worstGameData.title} 
+                    className="w-14 h-[4.5rem] sm:w-16 sm:h-20 flex-shrink-0 object-cover rounded-xl shadow-2xl opacity-60 grayscale group-hover:grayscale-0 transition-all" 
+                  />
+                  <div className="min-w-0">
+                    <p className="text-red-400/60 text-[10px] font-black uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                      <TrendingDown className="w-3 h-3 flex-shrink-0" /> Baixa Sincronia
+                    </p>
+                    <h4 className="text-white/60 font-bold text-base sm:text-lg leading-tight break-words group-hover:text-white transition-colors">{worstGameData.title || "Título Desconhecido"}</h4>
+                    <p className="text-red-400/80 text-sm font-black mt-1">{worstGame.rating}<span className="text-red-400/30">/10</span></p>
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="p-4 sm:p-6 rounded-3xl border border-white/[0.05] bg-white/[0.02]">
-              <div className="flex items-center gap-3 sm:gap-4">
-                <div className="p-2.5 sm:p-3 rounded-2xl bg-blue-500/10 text-blue-400 flex-shrink-0"><TrendingDown className="w-5 h-5 sm:w-6 sm:h-6" /></div>
-                <div className="min-w-0">
-                  <p className="text-white/30 text-[10px] uppercase font-black tracking-widest">Menos Explorado</p>
-                  <p className="text-white text-xl sm:text-2xl font-black opacity-60 break-words">{worstGenre}</p>
+
+            <div className="space-y-3 sm:space-y-4">
+              <h3 className="text-white/40 text-[10px] uppercase tracking-[0.2em] font-bold px-2">Análise de Dados</h3>
+              <div className="grid grid-cols-1 gap-3 sm:gap-4">
+                <div className="p-4 sm:p-6 rounded-3xl border border-white/[0.05] bg-white/[0.02]">
+                  <div className="flex items-center gap-3 sm:gap-4">
+                    <div className="p-2.5 sm:p-3 rounded-2xl bg-purple-500/20 text-purple-400 flex-shrink-0"><TrendingUp className="w-5 h-5 sm:w-6 sm:h-6" /></div>
+                    <div className="min-w-0">
+                      <p className="text-white/30 text-[10px] uppercase font-black tracking-widest">Gênero Predominante</p>
+                      <p className="text-white text-xl sm:text-2xl font-black break-words">{favGenre}</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="p-4 sm:p-6 rounded-3xl border border-white/[0.05] bg-white/[0.02]">
+                  <div className="flex items-center gap-3 sm:gap-4">
+                    <div className="p-2.5 sm:p-3 rounded-2xl bg-blue-500/10 text-blue-400 flex-shrink-0"><TrendingDown className="w-5 h-5 sm:w-6 sm:h-6" /></div>
+                    <div className="min-w-0">
+                      <p className="text-white/30 text-[10px] uppercase font-black tracking-widest">Menos Explorado</p>
+                      <p className="text-white text-xl sm:text-2xl font-black opacity-60 break-words">{worstGenre}</p>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </>
+      )}
 
-      {inLib.length === 0 && (
+      {!syncingEmpty && inLib.length === 0 && (
         <div className="py-12 sm:py-20 px-4 text-center rounded-3xl border border-dashed border-white/10">
           <GamepadIcon className="w-12 h-12 sm:w-16 sm:h-16 text-white/5 mx-auto mb-4" />
           <p className="text-white/40 font-medium">Nenhum dado de missão encontrado.</p>

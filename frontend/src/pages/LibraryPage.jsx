@@ -3,7 +3,7 @@ import GameCard from '../components/games/GameCard';
 import GameDetailModal from '../components/games/GameDetailModal';
 import PageHeader from '../components/layout/PageHeader';
 import { STATUSES } from '../components/games/StatusMenu';
-import { Library, Search } from 'lucide-react';
+import { Library, Search, Loader2 } from 'lucide-react';
 
 export default function LibraryPage({ appState }) {
   const { 
@@ -47,6 +47,8 @@ export default function LibraryPage({ appState }) {
   }, [state.library, filterStatus, searchQ]);
 
   const totalInLib = Object.values(state.library).filter(entry => entry?.status && entry?.game).length;
+  // Sincronizando com o banco e ainda sem nenhum dado: mostra carregamento, não "biblioteca vazia"
+  const syncingEmpty = !!appState.syncing && totalInLib === 0;
 
   return (
     <div className="p-4 sm:p-6 font-main">
@@ -55,7 +57,7 @@ export default function LibraryPage({ appState }) {
         icon={Library}
         iconClassName="from-indigo-500 to-purple-600 shadow-indigo-500/20"
         title="Minha Biblioteca"
-        subtitle={`${totalInLib} jogo${totalInLib !== 1 ? 's' : ''} rastreado${totalInLib !== 1 ? 's' : ''} entre as estrelas`}
+        subtitle={syncingEmpty ? 'Sincronizando com a galáxia...' : `${totalInLib} jogo${totalInLib !== 1 ? 's' : ''} rastreado${totalInLib !== 1 ? 's' : ''} entre as estrelas`}
       />
 
       <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-5 sm:mb-8">
@@ -99,7 +101,12 @@ export default function LibraryPage({ appState }) {
         </div>
       </div>
 
-      {libraryGames.length === 0 ? (
+      {syncingEmpty ? (
+        <div className="flex flex-col items-center justify-center py-16 sm:py-32 text-center px-4">
+          <Loader2 className="w-10 h-10 sm:w-12 sm:h-12 text-purple-500 animate-spin mb-4" />
+          <p className="text-white/40 font-bold uppercase tracking-widest text-[10px] sm:text-xs">Sincronizando sua biblioteca...</p>
+        </div>
+      ) : libraryGames.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 sm:py-32 text-center px-4">
           <Library className="w-12 h-12 sm:w-16 sm:h-16 text-white/5 mb-4" />
           <p className="text-white/30 text-base sm:text-lg font-medium">

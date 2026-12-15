@@ -31,13 +31,31 @@ logger = logging.getLogger("noctis")
 # O httpx loga as URLs das requisições em nível INFO. Silenciamos para não vazar credenciais nos logs.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
-models.Base.metadata.create_all(bind=engine)
+from sqlalchemy.exc import OperationalError
+
+for tentativa in range(1, 4):
+    try:
+        models.Base.metadata.create_all(bind=engine)
+        break
+    except OperationalError:
+        if tentativa == 3:
+            raise
+        logger.warning("Neon ainda acordando (tentativa %s/3), aguardando 3s...", tentativa)
+        time.sleep(3)
 
 app = FastAPI(
     title="NOCTIS API",
     description="Backend para o Game Tracker NOCTIS",
     version="1.0.0"
 )
+
+@app.middleware("http")
+async def log_tempo_requisicoes(request, call_next):
+    inicio = time.perf_counter()
+    response = await call_next(request)
+    logger.info("%s %s -> %s em %.0f ms", request.method, request.url.path,
+                response.status_code, (time.perf_counter() - inicio) * 1000)
+    return response
 
 # ==========================================
 # CORS
@@ -710,20 +728,17 @@ def remover_da_biblioteca(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    jogo_na_biblioteca = db.query(models.UserGame).filter(
+    # apaga TODAS as linhas do jogo (se houver duplicadas, nenhuma sobra para "voltar" no reload)
+    removidos = db.query(models.UserGame).filter(
         models.UserGame.user_id == current_user.id,
         models.UserGame.game_id == game_id
-    ).first()
-
-    if not jogo_na_biblioteca:
-        raise HTTPException(
-            status_code=404,
-            detail="Este jogo não está na sua biblioteca."
-        )
-
-    db.delete(jogo_na_biblioteca)
+    ).delete(synchronize_session=False)
     db.commit()
-    return {"message": "Jogo removido da galáxia com sucesso!"}
+    logger.info("DELETE /biblioteca/%s -> %s registro(s) removido(s)", game_id, removidos)
+
+    if removidos == 0:
+        raise HTTPException(status_code=404, detail="Este jogo não está na sua biblioteca.")
+    return {"message": "Jogo removido da galáxia com sucesso!", "removidos": removidos}
 
 
 # ==========================================
@@ -764,14 +779,12 @@ def save_lista(lista_data: schemas.ListaCreate, user=Depends(get_current_user), 
 
 @app.delete("/listas/{list_id}")
 def delete_lista(list_id: str, user=Depends(get_current_user), db: Session = Depends(get_db)):
-    lista = db.query(models.Lista).filter(
+    removidas = db.query(models.Lista).filter(
         models.Lista.list_id == list_id,
         models.Lista.user_id == user.id
-    ).first()
+    ).delete(synchronize_session=False)
+    db.commit()
 
-    if lista:
-        db.delete(lista)
-        db.commit()
-        return {"message": "Lista deletada com sucesso!"}
-
-    raise HTTPException(status_code=404, detail="Lista não encontrada")
+    if removidas == 0:
+        raise HTTPException(status_code=404, detail="Lista não encontrada")
+    return {"message": "Lista deletada com sucesso!"}

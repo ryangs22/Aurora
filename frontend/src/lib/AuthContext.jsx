@@ -2,9 +2,15 @@ import React, { createContext, useState, useContext, useEffect } from 'react';
 
 const AuthContext = createContext();
 
+// Lê o token de forma síncrona: a sessão já nasce autenticada no primeiro render,
+// sem piscar a tela de login e sem apagar os dados em cache.
+const hasStoredToken = () => !!localStorage.getItem('token');
+
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [user, setUser] = useState(() =>
+    hasStoredToken() ? { name: localStorage.getItem('noctis_username') || 'Viajante' } : null
+  );
+  const [isAuthenticated, setIsAuthenticated] = useState(hasStoredToken);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true); 
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(false);
   const [authError, setAuthError] = useState(null);
@@ -20,7 +26,7 @@ export const AuthProvider = ({ children }) => {
     
     if (token) {
       setIsAuthenticated(true);
-      setUser({ name: savedUsername || 'Viajante' }); 
+      setUser(prev => prev || { name: savedUsername || 'Viajante' }); 
     } else {
       setIsAuthenticated(false);
       setUser(null);

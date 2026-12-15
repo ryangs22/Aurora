@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Plus, Edit2, Trash2, ListMusic, X, Check, ArrowLeft, GripVertical, Search } from 'lucide-react';
+import { Plus, Edit2, Trash2, ListMusic, X, Check, ArrowLeft, GripVertical, Search, Loader2 } from 'lucide-react';
 import {
   DndContext,
   DragOverlay,
@@ -170,6 +170,8 @@ export default function ListsPage({ appState }) {
   };
 
   const openList = state.lists.find(l => l.id === openListId);
+  // Sincronizando com o banco e ainda sem nenhuma lista: mostra carregamento, não "nenhuma lista"
+  const syncingEmpty = !!appState.syncing && state.lists.length === 0;
   
   const openListGames = openList
     ? openList.gameIds.map(id => state.library[id]?.game).filter(Boolean)
@@ -355,12 +357,13 @@ export default function ListsPage({ appState }) {
         icon={ListMusic}
         iconClassName="from-blue-500 to-cyan-600 shadow-blue-500/20"
         title="Minhas Listas"
-        subtitle={`${state.lists.length} ${state.lists.length === 1 ? 'coleção personalizada' : 'coleções personalizadas'}`}
+        subtitle={syncingEmpty ? 'Sincronizando suas coleções...' : `${state.lists.length} ${state.lists.length === 1 ? 'coleção personalizada' : 'coleções personalizadas'}`}
         action={
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="flex items-center justify-center gap-2 w-full sm:w-auto px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white text-sm font-bold transition-all whitespace-nowrap"
+            disabled={syncingEmpty}
+            className="flex items-center justify-center gap-2 w-full sm:w-auto px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-white text-sm font-bold transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4 sm:w-5 sm:h-5 text-purple-400" /> Nova Lista
           </button>
@@ -408,7 +411,12 @@ export default function ListsPage({ appState }) {
         </div>
       )}
 
-      {state.lists.length === 0 && !creating ? (
+      {syncingEmpty ? (
+        <div className="flex flex-col items-center justify-center py-16 sm:py-32 text-center px-4">
+          <Loader2 className="w-10 h-10 sm:w-12 sm:h-12 text-purple-500 animate-spin mb-4" />
+          <p className="text-white/40 font-bold uppercase tracking-widest text-[10px] sm:text-xs">Sincronizando suas listas...</p>
+        </div>
+      ) : state.lists.length === 0 && !creating ? (
         <div className="flex flex-col items-center justify-center py-20 sm:py-40 text-center px-4">
           <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white/[0.02] flex items-center justify-center mb-4 sm:mb-6 border border-white/[0.05]">
             <ListMusic className="w-8 h-8 sm:w-10 sm:h-10 text-white/10" />

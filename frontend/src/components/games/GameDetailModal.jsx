@@ -109,6 +109,12 @@ export default function GameDetailModal({
 
   if (!game) return null;
 
+  // Um jogo só é salvo no banco quando está "rastreado" (tem status e dados completos).
+  // Qualquer ação num jogo ainda fora da biblioteca (favoritar, horas, nota, conquistas)
+  // o adiciona antes como "Quero Jogar", evitando registros sem dados (cards fantasmas).
+  const isTracked = !!libEntry?.game && !!libEntry?.status;
+  const ensureTracked = () => { if (!isTracked) onSetStatus(game, 'Quero Jogar'); };
+
   const platformsPreview = game?.platforms?.length
     ? game.platforms.slice(0, 3).join(', ')
     : game?.developer || '';
@@ -266,7 +272,7 @@ export default function GameDetailModal({
                   current={status}
                   isFavorite={isFavorite}
                   onChange={(s) => { if (s) onSetStatus(game, s); else onRemoveStatus(game.id); }}
-                  onToggleFavorite={() => onToggleFavorite && onToggleFavorite(game.id)}
+                  onToggleFavorite={() => { ensureTracked(); onToggleFavorite && onToggleFavorite(game.id); }}
                   onRemove={() => onRemoveStatus(game.id)}
                 />
                 <div className="p-4 rounded-2xl border border-white/[0.07] bg-white/[0.03]">
@@ -282,7 +288,7 @@ export default function GameDetailModal({
                     />
                     <button
                       type="button"
-                      onClick={() => onSetHours(game.id, hours)}
+                      onClick={() => { ensureTracked(); onSetHours(game.id, hours); }}
                       className="flex-shrink-0 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold transition-all">
                       Salvar
                     </button>
@@ -341,9 +347,9 @@ export default function GameDetailModal({
                 game={game}
                 libEntry={libEntry}
                 customAchs={customAchs}
-                onToggle={onToggleAchievement}
-                onAddCustom={onAddCustomAchievement}
-                onRemoveCustom={onRemoveCustomAchievement}
+                onToggle={(...args) => { ensureTracked(); onToggleAchievement(...args); }}
+                onAddCustom={(...args) => { ensureTracked(); onAddCustomAchievement(...args); }}
+                onRemoveCustom={(...args) => { ensureTracked(); onRemoveCustomAchievement(...args); }}
               />
             )}
 
@@ -382,7 +388,7 @@ export default function GameDetailModal({
         <RatingModal
           game={game}
           existing={libEntry}
-          onSave={(data) => { onSaveRating(game.id, data); setShowRating(false); }}
+          onSave={(data) => { ensureTracked(); onSaveRating(game.id, data); setShowRating(false); }}
           onClose={() => setShowRating(false)}
         />
       )}
