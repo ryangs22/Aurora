@@ -31,6 +31,7 @@ logger = logging.getLogger("noctis")
 # O httpx loga as URLs das requisições em nível INFO. Silenciamos para não vazar credenciais nos logs.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
+from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 for tentativa in range(1, 4):
@@ -77,7 +78,19 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
 
 def get_db():
-    db = SessionLocal()
+    for tentativa in range(2):
+        db = SessionLocal()
+        try:
+            db.execute(text("SELECT 1"))
+            break
+        except OperationalError:
+            db.close()
+            if tentativa == 1:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="O banco Neon reiniciou a conexão. Tente novamente.",
+                )
+            time.sleep(1.5)
     try:
         yield db
     finally:

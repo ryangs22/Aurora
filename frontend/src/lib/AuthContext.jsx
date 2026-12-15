@@ -46,11 +46,14 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('noctis_username');
-    setUser(null);
-    setIsAuthenticated(false);
-  };
+      localStorage.removeItem('token');
+      localStorage.removeItem('noctis_username');
+      localStorage.removeItem('noctis_state');
+      localStorage.removeItem('noctis_current_tab');
+      sessionStorage.removeItem('noctis_current_tab');
+      setUser(null);
+      setIsAuthenticated(false);
+    };
 
   const updateUser = (updatedFields) => {
     setUser(prev => {

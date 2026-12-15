@@ -1,8 +1,19 @@
 import { useState } from 'react';
 import { useAuth } from '../lib/AuthContext';
-import { API_URL } from '../lib/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, ArrowLeft, Mail, Lock, User, Loader2, Sparkles } from 'lucide-react';
+
+const API_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').trim().replace(/\/+$/, '');
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const INPUT_CLASSES = "w-full bg-white/[0.06] border border-white/[0.1] rounded-xl px-4 py-2.5 sm:py-3 pl-11 text-white placeholder-white/30 text-sm focus:outline-none focus:border-purple-500/50 focus:bg-white/[0.08] focus:ring-1 focus:ring-purple-500/20 transition-all duration-300";
 const BUTTON_CLASSES = "w-full py-2.5 sm:py-3 rounded-xl font-semibold text-sm tracking-wide transition-all duration-300 disabled:opacity-50";
@@ -39,7 +50,7 @@ const pageVariants = {
 
 export default function AuthCard() {
   const { login } = useAuth();
-  const [mode, setMode] = useState('login'); // login | signup | forgot | reset
+  const [mode, setMode] = useState('login');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -55,30 +66,35 @@ export default function AuthCard() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
 
     const formData = new URLSearchParams();
-    formData.append('username', loginEmail);
+    formData.append('username', loginEmail.trim());
     formData.append('password', loginPassword);
 
     try {
-      const resposta = await fetch(`${API_URL}/login`, {
+      const resposta = await fetchWithTimeout(`${API_URL}/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: formData
+        body: formData,
       });
 
       if (resposta.ok) {
         const data = await resposta.json();
-        login({ name: loginEmail }, data.access_token);
+        login({ name: loginEmail.trim() }, data.access_token);
         setLoginEmail('');
         setLoginPassword('');
       } else {
-        const erro = await resposta.json();
-        alert("Erro ao entrar: " + (erro.detail || "Verifique suas credenciais"));
+        const erro = await resposta.json().catch(() => ({}));
+        alert("Erro ao entrar: " + (erro.detail || "Email ou senha incorretos"));
       }
     } catch (error) {
-      alert("Servidor offline. Verifique se o Uvicorn está rodando.");
+      if (error?.name === 'AbortError') {
+        alert("O servidor demorou para responder (banco acordando). Clique em Entrar novamente.");
+      } else {
+        alert("Servidor offline. Verifique se o Uvicorn está rodando na porta 8000.");
+      }
     } finally {
       setLoading(false);
     }
@@ -86,26 +102,29 @@ export default function AuthCard() {
 
   const handleSignup = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
 
     try {
-      const resposta = await fetch(`${API_URL}/register`, {
+      const resposta = await fetchWithTimeout(`${API_URL}/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: signupName, email: signupEmail, password: signupPassword })
+        body: JSON.stringify({ username: signupName, email: signupEmail, password: signupPassword }),
       });
 
       if (resposta.ok) {
         const data = await resposta.json();
         alert(`Conta criada com sucesso! Bem-vindo, ${data.username}!`);
-        setSignupName(''); setSignupEmail(''); setSignupPassword('');
+        setSignupName('');
+        setSignupEmail('');
+        setSignupPassword('');
         setMode('login');
       } else {
-        const erro = await resposta.json();
+        const erro = await resposta.json().catch(() => ({}));
         alert("Erro ao criar conta: " + (erro.detail || "Email já em uso"));
       }
     } catch (error) {
-      alert("Servidor offline. Verifique se o Uvicorn está rodando.");
+      alert(error?.name === 'AbortError' ? "Tempo esgotado. Tente novamente." : "Servidor offline. Verifique se o Uvicorn está rodando.");
     } finally {
       setLoading(false);
     }
@@ -113,24 +132,25 @@ export default function AuthCard() {
 
   const handleSendCode = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
 
     try {
-      const res = await fetch(`${API_URL}/password-recovery/request`, {
+      const res = await fetchWithTimeout(`${API_URL}/password-recovery/request`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: forgotEmail })
+        body: JSON.stringify({ email: forgotEmail }),
       });
 
       if (res.ok) {
         setCodeSent(true);
         alert("Código de recuperação enviado para o seu email!");
       } else {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         alert("Erro: " + (err.detail || "Falha ao solicitar código"));
       }
     } catch (error) {
-      alert("Servidor offline. Verifique se o Uvicorn está rodando.");
+      alert(error?.name === 'AbortError' ? "Tempo esgotado. Tente novamente." : "Servidor offline. Verifique se o Uvicorn está rodando.");
     } finally {
       setLoading(false);
     }
@@ -138,25 +158,29 @@ export default function AuthCard() {
 
   const handleResetPw = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
 
     try {
-      const res = await fetch(`${API_URL}/password-recovery/reset`, {
+      const res = await fetchWithTimeout(`${API_URL}/password-recovery/reset`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: forgotEmail, code: resetCode, new_password: newPassword })
+        body: JSON.stringify({ email: forgotEmail, code: resetCode, new_password: newPassword }),
       });
 
       if (res.ok) {
         alert("Senha redefinida com sucesso! Faça login.");
         setMode('login');
-        setForgotEmail(''); setResetCode(''); setNewPassword(''); setCodeSent(false);
+        setForgotEmail('');
+        setResetCode('');
+        setNewPassword('');
+        setCodeSent(false);
       } else {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         alert("Erro: " + (err.detail || "Código inválido ou expirado"));
       }
     } catch (error) {
-      alert("Servidor offline. Verifique se o Uvicorn está rodando.");
+      alert(error?.name === 'AbortError' ? "Tempo esgotado. Tente novamente." : "Servidor offline. Verifique se o Uvicorn está rodando.");
     } finally {
       setLoading(false);
     }

@@ -1,8 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from './AuthContext';
-import { API_URL, apiFetch } from './api';
 
 const STORAGE_KEY = 'noctis_state';
+const API_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').trim().replace(/\/+$/, '');
+
+function apiFetch(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
 
 const defaultState = {
   user: null,
@@ -64,6 +70,7 @@ export function useAppState() {
   const { isAuthenticated, updateUser, logout: authLogout } = useAuth();
   const [state, setState] = useState(loadState);
   const [syncing, setSyncing] = useState(() => !!localStorage.getItem('token'));
+  const [initialLoaded, setInitialLoaded] = useState(false);
   const libraryInFlight = useRef(null);
 
   const stateRef = useRef(state);
@@ -299,11 +306,16 @@ export function useAppState() {
 
     if (isAuthenticated || hasToken) {
       setSyncing(true);
-      Promise.allSettled([syncUser(), syncLibrary(), syncLists()]).finally(() => setSyncing(false));
+      Promise.allSettled([syncUser(), syncLibrary(), syncLists()]).finally(() => {
+        setSyncing(false);
+        setInitialLoaded(true);
+      });
     } else {
       setSyncing(false);
+      setInitialLoaded(false);
       removedIds.current.clear();
-      setState(s => ({ ...s, library: {}, customAchievements: {}, lists: [] }));
+      localStorage.removeItem(STORAGE_KEY);
+      setState({ user: null, library: {}, customAchievements: {}, lists: [] });
     }
   }, [isAuthenticated]);
 
@@ -392,7 +404,6 @@ export function useAppState() {
       .filter(l => l.gameIds.map(String).includes(id))
       .map(l => ({ ...l, gameIds: l.gameIds.filter(gid => String(gid) !== id) }));
 
-    // 1) Remove imediatamente da tela e invalida qualquer sync atrasado
     removedIds.current.add(id);
     librarySyncSeq.current += 1;
     stateRef.current = withoutGame(stateRef.current, id);
@@ -400,7 +411,6 @@ export function useAppState() {
 
     if (!token) return;
 
-    // 2) Apaga no banco
     const ok = await enqueue(async () => {
       try {
         const res = await apiFetch(`${API_URL}/biblioteca/${encodeURIComponent(id)}`, {
@@ -419,7 +429,6 @@ export function useAppState() {
       return;
     }
 
-    // 3) Restaura se o servidor falhar
     removedIds.current.delete(id);
     const restore = (s) => ({
       ...s,
@@ -566,6 +575,7 @@ export function useAppState() {
   return {
     state,
     syncing,
+    initialLoaded,
     syncLibrary,
     syncLists,
     login,

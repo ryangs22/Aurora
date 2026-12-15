@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
+import { Loader2 } from 'lucide-react';
 import { useAppState } from '../lib/useAppState';
 import { useAuth } from '../lib/AuthContext';
 import StarfieldBackground from '../components/StarfieldBackground';
@@ -15,27 +16,45 @@ import AuroraTitle from '../components/layout/AuroraTitle';
 export default function Landing() {
   const appState = useAppState();
   const { user, isAuthenticated, logout } = useAuth();
+  const wasAuthenticated = useRef(isAuthenticated);
+
   const [currentPage, setCurrentPage] = useState(() => {
-    return localStorage.getItem('noctis_current_tab') || 'search';
+    localStorage.removeItem('noctis_current_tab');
+    return sessionStorage.getItem('noctis_current_tab') || 'search';
   });
 
   useEffect(() => {
-    localStorage.setItem('noctis_current_tab', currentPage);
+    sessionStorage.setItem('noctis_current_tab', currentPage);
   }, [currentPage]);
 
+  // Sempre que o usuário efetuar um novo login, inicia na aba Explorar ('search')
   useEffect(() => {
-    if (isAuthenticated) {
-      console.log("Sincronizando biblioteca da nova conta...");
-      appState.syncLibrary();
+    if (!wasAuthenticated.current && isAuthenticated) {
+      sessionStorage.setItem('noctis_current_tab', 'search');
+      setCurrentPage('search');
     }
+    wasAuthenticated.current = isAuthenticated;
   }, [isAuthenticated]);
 
   const handleSairDoSistema = () => {
     appState.logout();
     logout();
-    localStorage.setItem('noctis_current_tab', 'search');
+    sessionStorage.removeItem('noctis_current_tab');
+    localStorage.removeItem('noctis_current_tab');
     setCurrentPage('search');
   };
+
+  if (isAuthenticated && !appState.initialLoaded) {
+    return (
+      <div className="relative min-h-screen bg-black overflow-hidden flex flex-col items-center justify-center font-main">
+        <StarfieldBackground />
+        <div className="relative z-10 flex flex-col items-center gap-4 text-center px-4">
+          <Loader2 className="w-8 h-8 text-purple-400 animate-spin" />
+          <p className="text-white/70 text-sm tracking-wide">Localizando sua galáxia...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (isAuthenticated) {
     const renderPage = () => {
