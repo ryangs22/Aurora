@@ -2,12 +2,18 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from './AuthContext';
 
 const STORAGE_KEY = 'noctis_state';
-const API_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').trim().replace(/\/+$/, '');
 
-function apiFetch(url, options = {}, timeoutMs = 15000) {
+import { API_URL, REQUEST_TIMEOUT_MS } from './config';
+
+function apiFetch(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+  return fetch(url, { ...options, signal: controller.signal })
+    .then((res) => {
+      if (res.status === 401) window.dispatchEvent(new Event('aurora:session-expired'));
+      return res;
+    })
+    .finally(() => clearTimeout(timer));
 }
 
 const defaultState = {

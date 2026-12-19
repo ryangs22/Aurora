@@ -1,7 +1,7 @@
 // Serviço de jogos do Aurora. Os dados vêm da IGDB, através do proxy do nosso backend
 // (as credenciais da Twitch/IGDB ficam só no servidor).
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000';
+import { API_URL as API_BASE_URL, fetchWithTimeout } from './config';
 
 // Placeholder embutido (não depende de nenhum site externo)
 const NO_COVER = `data:image/svg+xml;utf8,${encodeURIComponent(
@@ -42,7 +42,7 @@ const formatGameInfo = (game) => ({
 
 // Requisição central: verifica response.ok e mostra o erro real no console.
 const requestApi = async (path) => {
-  const response = await fetch(`${API_BASE_URL}/api/games${path}`);
+  const response = await fetchWithTimeout(`${API_BASE_URL}/api/games${path}`);
 
   if (!response.ok) {
     let detail = '';

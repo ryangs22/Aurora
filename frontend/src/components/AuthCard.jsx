@@ -1,24 +1,38 @@
 import { useState } from 'react';
 import { useAuth } from '../lib/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Eye, EyeOff, ArrowLeft, Mail, Lock, User, Loader2, Sparkles } from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  Mail,
+  Lock,
+  User,
+  Loader2,
+  Sparkles,
+} from 'lucide-react';
+import { API_URL, fetchWithTimeout } from '@/lib/config';
 
-const API_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').trim().replace(/\/+$/, '');
+const INPUT_CLASSES =
+  "w-full bg-white/[0.06] border border-white/[0.1] rounded-xl px-4 py-2.5 sm:py-3 pl-11 text-white placeholder-white/30 text-sm focus:outline-none focus:border-purple-500/50 focus:bg-white/[0.08] focus:ring-1 focus:ring-purple-500/20 transition-all duration-300";
+const BUTTON_CLASSES =
+  "w-full py-2.5 sm:py-3 rounded-xl font-semibold text-sm tracking-wide transition-all duration-300 disabled:opacity-50";
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const MSG_CONEXAO =
+  "Não foi possível conectar ao servidor. Tente novamente em instantes.";
+const MSG_TIMEOUT =
+  "Tempo esgotado. O servidor pode estar acordando, tente novamente.";
 
-const INPUT_CLASSES = "w-full bg-white/[0.06] border border-white/[0.1] rounded-xl px-4 py-2.5 sm:py-3 pl-11 text-white placeholder-white/30 text-sm focus:outline-none focus:border-purple-500/50 focus:bg-white/[0.08] focus:ring-1 focus:ring-purple-500/20 transition-all duration-300";
-const BUTTON_CLASSES = "w-full py-2.5 sm:py-3 rounded-xl font-semibold text-sm tracking-wide transition-all duration-300 disabled:opacity-50";
-
-function InputField({ icon: Icon, type = "text", placeholder, value, onChange, showToggle, onToggle, toggleState }) {
+function InputField({
+  icon: Icon,
+  type = "text",
+  placeholder,
+  value,
+  onChange,
+  showToggle,
+  onToggle,
+  toggleState,
+}) {
   return (
     <div className="relative group">
       <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/25 group-focus-within:text-purple-400 transition-colors duration-300" />
@@ -35,7 +49,11 @@ function InputField({ icon: Icon, type = "text", placeholder, value, onChange, s
           onClick={onToggle}
           className="absolute right-3.5 top-1/2 -translate-y-1/2 text-white/25 hover:text-white/50 transition-colors"
         >
-          {toggleState ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          {toggleState ? (
+            <EyeOff className="w-4 h-4" />
+          ) : (
+            <Eye className="w-4 h-4" />
+          )}
         </button>
       )}
     </div>
@@ -90,11 +108,7 @@ export default function AuthCard() {
         alert("Erro ao entrar: " + (erro.detail || "Email ou senha incorretos"));
       }
     } catch (error) {
-      if (error?.name === 'AbortError') {
-        alert("O servidor demorou para responder (banco acordando). Clique em Entrar novamente.");
-      } else {
-        alert("Servidor offline. Verifique se o Uvicorn está rodando na porta 8000.");
-      }
+      alert(error?.name === 'AbortError' ? MSG_TIMEOUT : MSG_CONEXAO);
     } finally {
       setLoading(false);
     }
@@ -103,13 +117,28 @@ export default function AuthCard() {
   const handleSignup = async (e) => {
     e.preventDefault();
     if (loading) return;
+
+    if (!signupName.trim()) {
+      alert("Informe um nome de usuário.");
+      return;
+    }
+
+    if (signupPassword.length < 6) {
+      alert("A senha deve ter ao menos 6 caracteres.");
+      return;
+    }
+
     setLoading(true);
 
     try {
       const resposta = await fetchWithTimeout(`${API_URL}/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: signupName, email: signupEmail, password: signupPassword }),
+        body: JSON.stringify({
+          username: signupName,
+          email: signupEmail,
+          password: signupPassword,
+        }),
       });
 
       if (resposta.ok) {
@@ -124,7 +153,7 @@ export default function AuthCard() {
         alert("Erro ao criar conta: " + (erro.detail || "Email já em uso"));
       }
     } catch (error) {
-      alert(error?.name === 'AbortError' ? "Tempo esgotado. Tente novamente." : "Servidor offline. Verifique se o Uvicorn está rodando.");
+      alert(error?.name === 'AbortError' ? MSG_TIMEOUT : MSG_CONEXAO);
     } finally {
       setLoading(false);
     }
@@ -150,7 +179,7 @@ export default function AuthCard() {
         alert("Erro: " + (err.detail || "Falha ao solicitar código"));
       }
     } catch (error) {
-      alert(error?.name === 'AbortError' ? "Tempo esgotado. Tente novamente." : "Servidor offline. Verifique se o Uvicorn está rodando.");
+      alert(error?.name === 'AbortError' ? MSG_TIMEOUT : MSG_CONEXAO);
     } finally {
       setLoading(false);
     }
@@ -159,13 +188,28 @@ export default function AuthCard() {
   const handleResetPw = async (e) => {
     e.preventDefault();
     if (loading) return;
+
+    if (!resetCode.trim()) {
+      alert("Informe o código recebido por e-mail.");
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      alert("A nova senha deve ter ao menos 6 caracteres.");
+      return;
+    }
+
     setLoading(true);
 
     try {
       const res = await fetchWithTimeout(`${API_URL}/password-recovery/reset`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: forgotEmail, code: resetCode, new_password: newPassword }),
+        body: JSON.stringify({
+          email: forgotEmail,
+          code: resetCode,
+          new_password: newPassword,
+        }),
       });
 
       if (res.ok) {
@@ -180,7 +224,7 @@ export default function AuthCard() {
         alert("Erro: " + (err.detail || "Código inválido ou expirado"));
       }
     } catch (error) {
-      alert(error?.name === 'AbortError' ? "Tempo esgotado. Tente novamente." : "Servidor offline. Verifique se o Uvicorn está rodando.");
+      alert(error?.name === 'AbortError' ? MSG_TIMEOUT : MSG_CONEXAO);
     } finally {
       setLoading(false);
     }
@@ -190,96 +234,268 @@ export default function AuthCard() {
     <div className="w-full max-w-md mx-auto px-0 sm:px-4">
       <motion.div
         className="relative backdrop-blur-2xl bg-white/[0.04] border border-white/[0.08] rounded-2xl p-5 sm:p-8 shadow-2xl shadow-purple-900/10"
-        initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+        initial={{ opacity: 0, y: 30 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
       >
         <div className="absolute -inset-1 bg-gradient-to-b from-purple-600/10 via-transparent to-blue-600/5 rounded-2xl blur-xl -z-10" />
 
         <AnimatePresence mode="wait">
           {mode === 'login' && (
-            <motion.form key="login" variants={pageVariants} initial="initial" animate="animate" exit="exit"
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} onSubmit={handleLogin} className="space-y-4 sm:space-y-5"
+            <motion.form
+              key="login"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              onSubmit={handleLogin}
+              className="space-y-4 sm:space-y-5"
             >
               <div className="text-center mb-1 sm:mb-2">
-                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">A AURORA do universo lhe aguarda</h2>
-                <p className="text-white/35 text-xs sm:text-sm mt-1">Entre na sua conta</p>
+                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                  A AURORA do universo lhe aguarda
+                </h2>
+                <p className="text-white/35 text-xs sm:text-sm mt-1">
+                  Entre na sua conta
+                </p>
               </div>
 
-              <InputField icon={Mail} type="email" placeholder="Email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} />
-              <InputField icon={Lock} type="password" placeholder="Senha" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} showToggle onToggle={() => setShowPassword(!showPassword)} toggleState={showPassword} />
+              <InputField
+                icon={Mail}
+                type="email"
+                placeholder="Email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+              />
 
-              <button type="button" onClick={() => { setMode('forgot'); setCodeSent(false); setForgotEmail(''); setResetCode(''); setNewPassword(''); }} className="text-xs text-purple-400/70 hover:text-purple-300 transition-colors duration-300 block ml-1">
+              <InputField
+                icon={Lock}
+                type="password"
+                placeholder="Senha"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                showToggle
+                onToggle={() => setShowPassword(!showPassword)}
+                toggleState={showPassword}
+              />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('forgot');
+                  setCodeSent(false);
+                  setForgotEmail('');
+                  setResetCode('');
+                  setNewPassword('');
+                }}
+                className="text-xs text-purple-400/70 hover:text-purple-300 transition-colors duration-300 block ml-1"
+              >
                 Esqueceu sua senha?
               </button>
 
-              <button type="submit" disabled={loading} className={`${BUTTON_CLASSES} bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-900/25 hover:shadow-purple-900/40`}>
-                {loading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "Entrar"}
+              <button
+                type="submit"
+                disabled={loading}
+                className={`${BUTTON_CLASSES} bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-900/25 hover:shadow-purple-900/40`}
+              >
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+                ) : (
+                  "Entrar"
+                )}
               </button>
 
-              <p className="text-center text-white/30 text-xs sm:text-sm">Não tem uma conta?{' '}
-                <button type="button" onClick={() => setMode('signup')} className="text-purple-400 hover:text-purple-300 font-medium transition-colors">Criar conta</button>
+              <p className="text-center text-white/30 text-xs sm:text-sm">
+                Não tem uma conta?{' '}
+                <button
+                  type="button"
+                  onClick={() => setMode('signup')}
+                  className="text-purple-400 hover:text-purple-300 font-medium transition-colors"
+                >
+                  Criar conta
+                </button>
               </p>
             </motion.form>
           )}
 
           {mode === 'signup' && (
-            <motion.form key="signup" variants={pageVariants} initial="initial" animate="animate" exit="exit"
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} onSubmit={handleSignup} className="space-y-4 sm:space-y-5"
+            <motion.form
+              key="signup"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              onSubmit={handleSignup}
+              className="space-y-4 sm:space-y-5"
             >
               <div className="text-center mb-1 sm:mb-2">
-                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">Criar conta</h2>
-                <p className="text-white/35 text-xs sm:text-sm mt-1">Junte-se a AURORA</p>
+                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                  Criar conta
+                </h2>
+                <p className="text-white/35 text-xs sm:text-sm mt-1">
+                  Junte-se a AURORA
+                </p>
               </div>
 
-              <InputField icon={User} placeholder="Nome de usuário" value={signupName} onChange={(e) => setSignupName(e.target.value)} />
-              <InputField icon={Mail} type="email" placeholder="Email" value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} />
-              <InputField icon={Lock} type="password" placeholder="Senha" value={signupPassword} onChange={(e) => setSignupPassword(e.target.value)} showToggle onToggle={() => setShowPassword(!showPassword)} toggleState={showPassword} />
+              <InputField
+                icon={User}
+                placeholder="Nome de usuário"
+                value={signupName}
+                onChange={(e) => setSignupName(e.target.value)}
+              />
 
-              <button type="submit" disabled={loading} className={`${BUTTON_CLASSES} bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-900/25 hover:shadow-purple-900/40`}>
-                {loading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : (
-                  <span className="flex items-center justify-center gap-2"><Sparkles className="w-4 h-4" />Criar conta</span>
+              <InputField
+                icon={Mail}
+                type="email"
+                placeholder="Email"
+                value={signupEmail}
+                onChange={(e) => setSignupEmail(e.target.value)}
+              />
+
+              <InputField
+                icon={Lock}
+                type="password"
+                placeholder="Senha"
+                value={signupPassword}
+                onChange={(e) => setSignupPassword(e.target.value)}
+                showToggle
+                onToggle={() => setShowPassword(!showPassword)}
+                toggleState={showPassword}
+              />
+
+              <button
+                type="submit"
+                disabled={loading}
+                className={`${BUTTON_CLASSES} bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-900/25 hover:shadow-purple-900/40`}
+              >
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+                ) : (
+                  <span className="flex items-center justify-center gap-2">
+                    <Sparkles className="w-4 h-4" />
+                    Criar conta
+                  </span>
                 )}
               </button>
 
-              <p className="text-center text-white/30 text-xs sm:text-sm">Já tem uma conta?{' '}
-                <button type="button" onClick={() => setMode('login')} className="text-purple-400 hover:text-purple-300 font-medium transition-colors">Entrar</button>
+              <p className="text-center text-white/30 text-xs sm:text-sm">
+                Já tem uma conta?{' '}
+                <button
+                  type="button"
+                  onClick={() => setMode('login')}
+                  className="text-purple-400 hover:text-purple-300 font-medium transition-colors"
+                >
+                  Entrar
+                </button>
               </p>
             </motion.form>
           )}
 
           {mode === 'forgot' && (
-            <motion.div key="forgot" variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} className="space-y-4 sm:space-y-5">
-              <button type="button" onClick={() => setMode('login')} className="flex items-center gap-1.5 text-white/40 hover:text-white/70 text-sm transition-colors mb-1 sm:mb-2">
-                <ArrowLeft className="w-4 h-4" />Voltar
+            <motion.div
+              key="forgot"
+              variants={pageVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-4 sm:space-y-5"
+            >
+              <button
+                type="button"
+                onClick={() => setMode('login')}
+                className="flex items-center gap-1.5 text-white/40 hover:text-white/70 text-sm transition-colors mb-1 sm:mb-2"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Voltar
               </button>
 
               <div className="text-center mb-1 sm:mb-2">
-                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">Recuperar senha</h2>
-                <p className="text-white/35 text-xs sm:text-sm mt-1">{codeSent ? "Insira o código e a nova senha" : "Informe seu email para receber o código"}</p>
+                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                  Recuperar senha
+                </h2>
+                <p className="text-white/35 text-xs sm:text-sm mt-1">
+                  {codeSent
+                    ? "Insira o código e a nova senha"
+                    : "Informe seu email para receber o código"}
+                </p>
               </div>
 
               {!codeSent ? (
-                <form onSubmit={handleSendCode} className="space-y-4 sm:space-y-5">
-                  <InputField icon={Mail} type="email" placeholder="Seu email" value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
-                  <button type="submit" disabled={loading} className={`${BUTTON_CLASSES} bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-900/25`}>
-                    {loading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "Enviar código"}
+                <form
+                  onSubmit={handleSendCode}
+                  className="space-y-4 sm:space-y-5"
+                >
+                  <InputField
+                    icon={Mail}
+                    type="email"
+                    placeholder="Seu email"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className={`${BUTTON_CLASSES} bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-900/25`}
+                  >
+                    {loading ? (
+                      <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+                    ) : (
+                      "Enviar código"
+                    )}
                   </button>
                 </form>
               ) : (
-                <motion.form initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} onSubmit={handleResetPw} className="space-y-4">
+                <motion.form
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                  onSubmit={handleResetPw}
+                  className="space-y-4"
+                >
                   <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-500/10 border border-green-500/20">
                     <Mail className="w-4 h-4 text-green-400 flex-shrink-0" />
-                    <span className="text-green-300/80 text-xs break-all">Código enviado para {forgotEmail}</span>
+                    <span className="text-green-300/80 text-xs break-all">
+                      Código enviado para {forgotEmail}
+                    </span>
                   </div>
 
                   <div className="relative group">
                     <Sparkles className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/25 group-focus-within:text-purple-400 transition-colors duration-300" />
-                    <input type="text" placeholder="Código de verificação" value={resetCode} onChange={(e) => setResetCode(e.target.value)} className={INPUT_CLASSES} maxLength={6} />
+                    <input
+                      type="text"
+                      placeholder="Código de verificação"
+                      value={resetCode}
+                      onChange={(e) => setResetCode(e.target.value)}
+                      className={INPUT_CLASSES}
+                      maxLength={6}
+                    />
                   </div>
 
-                  <InputField icon={Lock} type="password" placeholder="Nova senha" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} showToggle onToggle={() => setShowPassword(!showPassword)} toggleState={showPassword} />
+                  <InputField
+                    icon={Lock}
+                    type="password"
+                    placeholder="Nova senha"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    showToggle
+                    onToggle={() => setShowPassword(!showPassword)}
+                    toggleState={showPassword}
+                  />
 
-                  <button type="submit" disabled={loading} className={`${BUTTON_CLASSES} bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-900/25`}>
-                    {loading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "Redefinir senha"}
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className={`${BUTTON_CLASSES} bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white shadow-lg shadow-purple-900/25`}
+                  >
+                    {loading ? (
+                      <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+                    ) : (
+                      "Redefinir senha"
+                    )}
                   </button>
                 </motion.form>
               )}

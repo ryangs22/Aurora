@@ -1,6 +1,7 @@
 import os
 import re
 import time
+import secrets
 import asyncio
 import logging
 from pathlib import Path
@@ -15,11 +16,7 @@ from fastapi import FastAPI, Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 import jwt
-import random
 from fastapi.middleware.cors import CORSMiddleware
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 from datetime import datetime, timedelta, timezone
 import httpx
 
@@ -27,7 +24,7 @@ from . import models, schemas, security
 from .database import engine, SessionLocal
 
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("noctis")
+logger = logging.getLogger("aurora")
 # O httpx loga as URLs das requisições em nível INFO. Silenciamos para não vazar credenciais nos logs.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
@@ -45,8 +42,8 @@ for tentativa in range(1, 4):
         time.sleep(3)
 
 app = FastAPI(
-    title="NOCTIS API",
-    description="Backend para o Game Tracker NOCTIS",
+    title="AURORA API",
+    description="Backend para o Game Tracker AURORA",
     version="1.0.0"
 )
 
@@ -61,7 +58,12 @@ async def log_tempo_requisicoes(request, call_next):
 # ==========================================
 # CORS
 # ==========================================
-_default_origins = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
+# Em produção, defina ALLOWED_ORIGINS no painel do Render (ex.: https://seu-site.vercel.app, sem barra no final).
+_default_origins = (
+    "http://localhost:5173,http://127.0.0.1:5173,"
+    "http://localhost:4173,http://127.0.0.1:4173,"
+    "http://localhost:3000"
+)
 allowed_origins = [
     o.strip() for o in os.getenv("ALLOWED_ORIGINS", _default_origins).split(",") if o.strip()
 ]
@@ -568,49 +570,46 @@ def update_user_me(
 
 
 # ==========================================
-# FUNÇÃO DE ENVIO DE E-MAIL
+# FUNÇÃO DE ENVIO DE E-MAIL (EmailJS, via HTTPS)
 # ==========================================
-def send_recovery_email(to_email: str, code: str):
-    sender_email = os.getenv("SENDER_EMAIL")
-    sender_password = os.getenv("SENDER_PASSWORD")
+# O plano gratuito do Render bloqueia as portas SMTP (25, 465 e 587),
+# por isso o envio é feito pela API HTTPS do EmailJS.
+def send_recovery_email(to_email: str, code: str) -> bool:
+    service_id = os.getenv("EMAILJS_SERVICE_ID")
+    template_id = os.getenv("EMAILJS_TEMPLATE_ID")
+    public_key = os.getenv("EMAILJS_PUBLIC_KEY")
+    private_key = os.getenv("EMAILJS_PRIVATE_KEY")
 
-    if not sender_email or not sender_password:
-        print("Erro: Credenciais de e-mail não encontradas no arquivo .env!")
+    if not all([service_id, template_id, public_key, private_key]):
+        logger.error("Credenciais do EmailJS não configuradas.")
         return False
 
-    msg = MIMEMultipart()
-    msg['From'] = f"NOCTIS <{sender_email}>"
-    msg['To'] = to_email
-    msg['Subject'] = "NOCTIS - Código de Recuperação de Senha"
-
-    body = f"""
-Olá, Explorador(a)!
-
-Você solicitou a redefinição de senha da sua conta no universo NOCTIS.
-
-Seu código de verificação é: {code}
-
-Este código expira em 15 minutos. Se você não solicitou isso, pode ignorar este e-mail.
-"""
-
-    msg.attach(MIMEText(body, 'plain'))
-
+    payload = {
+        "service_id": service_id,
+        "template_id": template_id,
+        "user_id": public_key,
+        "accessToken": private_key,
+        "template_params": {"to_email": to_email, "code": code},
+    }
     try:
-        server = smtplib.SMTP('smtp.gmail.com', 587, timeout=15)
-        server.starttls()
-        server.login(sender_email, sender_password)
-        server.send_message(msg)
-        server.quit()
-        print(f"E-mail enviado com sucesso para {to_email}")
+        resp = httpx.post("https://api.emailjs.com/api/v1.0/email/send", json=payload, timeout=15)
+        if resp.status_code != 200:
+            logger.error("EmailJS recusou o envio (%s): %s", resp.status_code, resp.text[:200])
+            return False
+        logger.info("E-mail de recuperação enviado.")
         return True
     except Exception as e:
-        print(f"Erro ao enviar o e-mail: {e}")
+        logger.error("Erro ao enviar e-mail: %s", e)
         return False
 
 
 # ==========================================
 # ROTAS DE RECUPERAÇÃO DE SENHA
 # ==========================================
+# Após MAX_RESET_ATTEMPTS códigos errados, o código é invalidado e o usuário precisa pedir outro.
+MAX_RESET_ATTEMPTS = 5
+_reset_attempts: dict = {}
+
 
 @app.post("/password-recovery/request")
 def request_password_recovery(recovery: schemas.PasswordRecoveryRequest, db: Session = Depends(get_db)):
@@ -621,7 +620,8 @@ def request_password_recovery(recovery: schemas.PasswordRecoveryRequest, db: Ses
 
     db.query(models.RecoveryCode).filter(models.RecoveryCode.email == recovery.email).delete()
 
-    code = str(random.randint(100000, 999999))
+    code = str(secrets.randbelow(900000) + 100000)
+    _reset_attempts.pop(recovery.email, None)
     expiration_time = datetime.utcnow() + timedelta(minutes=15)
 
     new_recovery = models.RecoveryCode(
@@ -644,12 +644,22 @@ def request_password_recovery(recovery: schemas.PasswordRecoveryRequest, db: Ses
 
 @app.post("/password-recovery/reset")
 def reset_password(reset_data: schemas.PasswordReset, db: Session = Depends(get_db)):
+    tentativas = _reset_attempts.get(reset_data.email, 0)
+    if tentativas >= MAX_RESET_ATTEMPTS:
+        db.query(models.RecoveryCode).filter(models.RecoveryCode.email == reset_data.email).delete()
+        db.commit()
+        _reset_attempts.pop(reset_data.email, None)
+        raise HTTPException(status_code=429, detail="Muitas tentativas. Solicite um novo código.")
+
     recovery_entry = db.query(models.RecoveryCode).filter(
         models.RecoveryCode.email == reset_data.email,
         models.RecoveryCode.code == reset_data.code
     ).first()
 
     if not recovery_entry:
+        if len(_reset_attempts) > 5000:
+            _reset_attempts.clear()
+        _reset_attempts[reset_data.email] = tentativas + 1
         raise HTTPException(status_code=400, detail="Código inválido.")
 
     expires_at = datetime.fromisoformat(recovery_entry.expires_at)
@@ -666,6 +676,7 @@ def reset_password(reset_data: schemas.PasswordReset, db: Session = Depends(get_
 
     db.delete(recovery_entry)
     db.commit()
+    _reset_attempts.pop(reset_data.email, None)
 
     return {"message": "Senha redefinida com sucesso!"}
 

@@ -6,6 +6,49 @@ import {
 import { LIB_RANKS, RATING_TITLES, getRank, getNextRank } from '../lib/ranks';
 import PageHeader from '../components/layout/PageHeader';
 
+// Placeholder embutido (não depende de nenhum site externo)
+const NO_COVER = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400">' +
+  '<rect width="100%" height="100%" fill="#1a1530"/>' +
+  '<text x="50%" y="50%" fill="#8b7fb8" font-family="sans-serif" font-size="20" ' +
+  'text-anchor="middle" dominant-baseline="middle">Sem capa</text></svg>'
+)}`;
+
+const MAX_AVATAR_SIZE = 256;            // lado final da foto, em pixels
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // recusa arquivos acima de 15 MB
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Lê a imagem, recorta o centro em formato quadrado e reduz para 256x256 (JPEG).
+// Uma foto de celular de vários MB vira algo em torno de 10 a 30 KB.
+function resizeImageToDataUrl(file, maxSize = MAX_AVATAR_SIZE) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Falha ao ler o arquivo'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Imagem inválida'));
+      img.onload = () => {
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        const size = Math.min(maxSize, side);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        // fundo escuro para PNGs com transparência não ficarem pretos de forma estranha
+        ctx.fillStyle = '#0a0514';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function RankBar({ rank, nextRank, count, label }) {
   const pct = nextRank
     ? Math.min(100, Math.round(((count - rank.min) / (nextRank.min - rank.min)) * 100))
@@ -80,35 +123,61 @@ export default function ProfilePage({ appState }) {
     }
   }, [user.name, user.email, user.avatar]);
 
-  const handlePhoto = (e) => {
-    const file = e.target.files[0];
+  const handlePhoto = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // permite escolher a mesma foto novamente depois
     if (!file) return;
-    
-    const reader = new FileReader();
-    reader.onload = async (ev) => { 
-      const novaFotoBase64 = ev.target.result;
-      setPhoto(novaFotoBase64); 
+
+    if (!file.type.startsWith('image/')) {
+      alert('Escolha um arquivo de imagem.');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      alert('A imagem é muito grande (máximo de 15 MB).');
+      return;
+    }
+
+    const fotoAnterior = photo;
+    try {
+      const novaFotoBase64 = await resizeImageToDataUrl(file);
+      setPhoto(novaFotoBase64);
       setIsSaving(true);
       const success = await updateProfile({ avatar: novaFotoBase64 });
       setIsSaving(false);
       if (!success) {
+        setPhoto(fotoAnterior);
         alert("Erro ao salvar a foto no servidor.");
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setIsSaving(false);
+      setPhoto(fotoAnterior);
+      alert('Não foi possível processar essa imagem. Tente outra.');
+    }
   };
 
   const handleSaveProfile = async () => {
+    if (!editName.trim()) {
+      alert("O nome não pode ficar vazio.");
+      return;
+    }
+    if (editEmail !== user.email && !EMAIL_REGEX.test(editEmail)) {
+      alert("E-mail inválido.");
+      return;
+    }
     if (editPw || editNewPw) {
       if (editPw !== editNewPw) {
         alert("As senhas não coincidem!");
         return;
       }
+      if (editPw.length < 6) {
+        alert("A nova senha deve ter ao menos 6 caracteres.");
+        return;
+      }
     }
 
     const payload = {};
-    if (editName !== user.name) payload.username = editName;
-    if (editEmail !== user.email) payload.email = editEmail;
+    if (editName !== user.name) payload.username = editName.trim();
+    if (editEmail !== user.email) payload.email = editEmail.trim();
     if (photo && photo !== user.avatar) payload.avatar = photo;
     if (editPw) payload.password = editPw;
 
@@ -173,7 +242,7 @@ export default function ProfilePage({ appState }) {
   const bestGameData = bestGame ? (bestGame.game || bestGame.gameInfo || bestGame) : null;
   const worstGameData = worstGame ? (worstGame.game || worstGame.gameInfo || worstGame) : null;
 
-  const placeholderImage = 'https://via.placeholder.com/300x400?text=Sem+Capa';
+  const placeholderImage = NO_COVER;
 
   return (
     <div className="p-4 sm:p-6 max-w-4xl mx-auto space-y-5 sm:space-y-8 pb-20 font-main">
@@ -220,6 +289,7 @@ export default function ProfilePage({ appState }) {
                     <label className="text-white/40 text-[10px] uppercase tracking-widest font-bold mb-1 block">Nome</label>
                     <input 
                       value={editName} onChange={e => setEditName(e.target.value)} 
+                      maxLength={50}
                       className="w-full bg-white/5 border border-purple-500/30 rounded-xl px-4 py-2 text-white text-sm outline-none focus:border-purple-500" 
                       placeholder="Nome de explorador"
                     />
@@ -227,6 +297,7 @@ export default function ProfilePage({ appState }) {
                   <div>
                     <label className="text-white/40 text-[10px] uppercase tracking-widest font-bold mb-1 block">E-mail</label>
                     <input 
+                      type="email"
                       value={editEmail} onChange={e => setEditEmail(e.target.value)} 
                       className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2 text-white text-sm outline-none focus:border-purple-500" 
                       placeholder="seu@email.com"

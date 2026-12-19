@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Float, Text
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Float, Text, UniqueConstraint
 from sqlalchemy.orm import relationship, validates
 from .database import Base
 
@@ -35,23 +35,27 @@ class RecoveryCode(Base):
 
 class UserGame(Base, IExportavel):
     __tablename__ = "user_games"
+    # Um usuário não pode ter o mesmo jogo duas vezes na biblioteca
+    __table_args__ = (
+        UniqueConstraint("user_id", "game_id", name="uq_usergame_user_game"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    game_id = Column(String, nullable=False) 
-    titulo = Column(String, nullable=True) 
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    game_id = Column(String, nullable=False)
+    titulo = Column(String, nullable=True)
     capa = Column(String, nullable=True)
     dados_jogo = Column(Text, nullable=True)
-    status_principal = Column(String, default="Quero Jogar") 
+    status_principal = Column(String, default="Quero Jogar")
     favorito = Column(Boolean, default=False)
-    
+
     # ENCAPSULAMENTO: Atributo "privado"
     _horas_jogadas = Column("horas_jogadas", Float, default=0.0)
 
-    nota_geral = Column(Float, nullable=True) 
+    nota_geral = Column(Float, nullable=True)
     comentario = Column(String, nullable=True)
-    criterios = Column(String, nullable=True) 
-    conquistas = Column(String, nullable=True) 
+    criterios = Column(String, nullable=True)
+    conquistas = Column(String, nullable=True)
     conquistas_personalizadas = Column(String, nullable=True)
 
     user = relationship("User", backref="meus_jogos")
@@ -59,7 +63,7 @@ class UserGame(Base, IExportavel):
     # ENCAPSULAMENTO: Métodos Get, Set e Validação Interceptadora
     @validates('_horas_jogadas')
     def validate_horas(self, key, value):
-        if value < 0:
+        if value is not None and value < 0:
             raise ValueError("As horas jogadas não podem ser negativas!")
         return value
 
@@ -77,13 +81,17 @@ class UserGame(Base, IExportavel):
 
 class Lista(Base, IExportavel):
     __tablename__ = "listas"
-    
+    # O list_id é único POR USUÁRIO (e não no banco inteiro)
+    __table_args__ = (
+        UniqueConstraint("user_id", "list_id", name="uq_lista_user_listid"),
+    )
+
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id")) 
-    list_id = Column(String, unique=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True)
+    list_id = Column(String, index=True)
     nome = Column(String)
     descricao = Column(String, nullable=True)
-    jogos = Column(Text, default="[]") 
+    jogos = Column(Text, default="[]")
     criado_em = Column(Float)
 
     # IMPLEMENTAÇÃO DO POLIMORFISMO
