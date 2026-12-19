@@ -1,10 +1,12 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, memo } from 'react';
+import { createPortal } from 'react-dom';
 import { Plus, Edit2, Trash2, ListMusic, X, Check, ArrowLeft, GripVertical, Search, Loader2 } from 'lucide-react';
 import {
   DndContext,
   DragOverlay,
   closestCenter,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   KeyboardSensor,
   useSensor,
   useSensors,
@@ -21,23 +23,36 @@ import GameCard from '../components/games/GameCard';
 import GameDetailModal from '../components/games/GameDetailModal';
 import PageHeader from '../components/layout/PageHeader';
 
+const DROP_ANIMATION = {
+  duration: 180,
+  easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
+};
+
+const HANDLE_STYLE = {
+  touchAction: 'none',
+  WebkitTouchCallout: 'none',
+  WebkitUserSelect: 'none',
+  userSelect: 'none',
+  WebkitTapHighlightColor: 'transparent',
+};
+
 function ListCover({ games }) {
   const covers = games.slice(0, 4).map(g => g.cover || g.background_image);
-  
+
   if (covers.length === 0) return (
     <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-purple-900/40 to-blue-900/20">
       <ListMusic className="w-12 h-12 text-purple-400/20" />
     </div>
   );
-  
+
   if (covers.length < 4) return (
-    <img src={covers[0]} alt="" className="w-full h-full object-cover" />
+    <img src={covers[0]} alt="" draggable={false} className="w-full h-full object-cover" />
   );
-  
+
   return (
     <div className="grid grid-cols-2 w-full h-full">
       {covers.map((c, i) => (
-        <img key={i} src={c} alt="" className="w-full h-full object-cover border-[0.5px] border-black/20" />
+        <img key={i} src={c} alt="" draggable={false} className="w-full h-full object-cover border-[0.5px] border-black/20" />
       ))}
     </div>
   );
@@ -45,8 +60,8 @@ function ListCover({ games }) {
 
 function ListCard({ list, games, onOpen, onEdit, onDelete }) {
   return (
-    <div 
-      className="group relative min-w-0 rounded-2xl overflow-hidden border border-white/[0.06] hover:border-purple-500/40 transition-all duration-300 sm:hover:scale-[1.03] cursor-pointer"
+    <div
+      className="group relative min-w-0 rounded-2xl overflow-hidden border border-white/[0.06] hover:border-purple-500/40 transition-colors duration-200 sm:transition-all sm:duration-300 sm:hover:scale-[1.03] cursor-pointer select-none"
       style={{ background: 'rgba(20, 15, 35, 0.4)' }}
       onClick={onOpen}
     >
@@ -54,12 +69,12 @@ function ListCard({ list, games, onOpen, onEdit, onDelete }) {
         <ListCover games={games} />
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
         <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3">
-          <span className="text-white/60 text-[9px] sm:text-[10px] uppercase tracking-widest font-bold bg-black/40 px-2 py-1 rounded backdrop-blur-md whitespace-nowrap">
+          <span className="text-white/70 text-[9px] sm:text-[10px] uppercase tracking-widest font-bold bg-black/70 sm:bg-black/40 px-2 py-1 rounded sm:backdrop-blur-md whitespace-nowrap">
             {games.length} {games.length === 1 ? 'Jogo' : 'Jogos'}
           </span>
         </div>
       </div>
-      
+
       <div className="p-3 sm:p-4">
         <h3 className="text-white text-sm sm:text-base font-bold truncate group-hover:text-purple-300 transition-colors">
           {list.name}
@@ -69,20 +84,20 @@ function ListCard({ list, games, onOpen, onEdit, onDelete }) {
             {list.description}
           </p>
         )}
-        
+
         <div className="flex items-center gap-2 mt-3 sm:mt-4 min-w-0">
-          <button 
+          <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onEdit(); }}
-            className="flex-1 min-w-0 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] text-white/40 hover:text-white/80 text-[11px] font-medium transition-all flex items-center justify-center gap-1.5"
+            className="flex-1 min-w-0 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] text-white/40 hover:text-white/80 text-[11px] font-medium transition-colors flex items-center justify-center gap-1.5"
           >
             <Edit2 className="w-3 h-3 flex-shrink-0" /> Editar
           </button>
-          <button 
+          <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onDelete(); }}
             aria-label="Excluir lista"
-            className="flex-shrink-0 p-2 rounded-lg bg-red-500/5 hover:bg-red-500/20 text-white/20 hover:text-red-400 transition-all"
+            className="flex-shrink-0 p-2 rounded-lg bg-red-500/5 hover:bg-red-500/20 text-white/20 hover:text-red-400 transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -93,7 +108,7 @@ function ListCard({ list, games, onOpen, onEdit, onDelete }) {
 }
 
 // Item da grade que pode ser arrastado e reordenado (dnd-kit)
-function SortableGameItem({ game, libraryEntry, onOpen }) {
+const SortableGameItem = memo(function SortableGameItem({ game, libraryEntry, onOpen }) {
   const {
     attributes,
     listeners,
@@ -105,33 +120,42 @@ function SortableGameItem({ game, libraryEntry, onOpen }) {
   } = useSortable({ id: String(game.id) });
 
   const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    // o card original fica "fantasma" no lugar enquanto o overlay segue o mouse
-    opacity: isDragging ? 0.35 : 1,
+    transform: CSS.Translate.toString(transform),
+    transition: isDragging ? undefined : transition,
+    opacity: isDragging ? 0.3 : 1,
+    willChange: isDragging ? 'transform' : undefined,
   };
 
   return (
-    <div ref={setNodeRef} style={style} className="relative min-w-0 group/item">
-      <div
+    <div ref={setNodeRef} style={style} className="relative min-w-0 group/item select-none">
+      <button
+        type="button"
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        className="absolute top-2 left-2 z-20 p-2 rounded-xl bg-black/60 text-white/60 sm:text-white/20 hover:text-white/90 backdrop-blur-md opacity-100 sm:opacity-0 sm:group-hover/item:opacity-100 transition-all cursor-grab active:cursor-grabbing touch-none"
+        onContextMenu={(e) => e.preventDefault()}
+        aria-label={`Reordenar ${game.title}`}
+        style={HANDLE_STYLE}
+        className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-20 flex items-center justify-center w-11 h-11 sm:w-8 sm:h-8 rounded-xl bg-black/75 sm:bg-black/60 border border-white/15 sm:border-transparent text-white/85 sm:text-white/25 hover:text-white sm:backdrop-blur-md opacity-100 sm:opacity-0 sm:group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity cursor-grab active:cursor-grabbing select-none"
       >
-        <GripVertical className="w-4 h-4" />
-      </div>
-      <GameCard game={game} libraryEntry={libraryEntry} onClick={onOpen} />
+        <GripVertical className="w-5 h-5 sm:w-4 sm:h-4 pointer-events-none" />
+      </button>
+      <GameCard
+        game={game}
+        libraryEntry={libraryEntry}
+        onClick={isDragging ? () => {} : onOpen}
+        disableEffects={isDragging}
+      />
     </div>
   );
-}
+});
 
 export default function ListsPage({ appState }) {
-  const { 
+  const {
     state, createList, updateList, deleteList, reorderListGames,
     setGameStatus, removeGameStatus, setGameRating, setGameHours,
     toggleAchievement, addCustomAchievement, removeCustomAchievement,
-    addGameToList, removeGameFromList, setGameFavorite 
+    addGameToList, removeGameFromList, setGameFavorite
   } = appState;
 
   const [creating, setCreating] = useState(false);
@@ -144,18 +168,50 @@ export default function ListsPage({ appState }) {
   const [addSearch, setAddSearch] = useState('');
   const [activeId, setActiveId] = useState(null);
 
-  // Só começa a arrastar depois de mover 5px (evita arrastar sem querer ao clicar)
+  // MouseSensor + TouchSensor separados para resposta limpa no mobile e no desktop
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
   const libraryGames = useMemo(() => {
     return Object.keys(state.library)
-      .filter(id => state.library[id]?.status) 
-      .map(id => state.library[id].game) 
+      .filter(id => state.library[id]?.status)
+      .map(id => state.library[id].game)
       .filter(Boolean);
   }, [state.library]);
+
+  const openList = state.lists.find(l => l.id === openListId);
+  const syncingEmpty = !!appState.syncing && state.lists.length === 0;
+
+  const openListGames = useMemo(() => {
+    if (!openList) return [];
+    return openList.gameIds.map(id => state.library[id]?.game).filter(Boolean);
+  }, [openList, state.library]);
+
+  const sortableIds = useMemo(
+    () => openListGames.map(g => String(g.id)),
+    [openListGames]
+  );
+
+  const activeGame = useMemo(
+    () => (activeId ? openListGames.find(g => String(g.id) === activeId) : null),
+    [activeId, openListGames]
+  );
+
+  // Impede seleção de texto em qualquer lugar da página enquanto arrasta
+  useEffect(() => {
+    if (!activeId) return;
+    const prevUserSelect = document.body.style.userSelect;
+    const prevWebkitUserSelect = document.body.style.webkitUserSelect;
+    document.body.style.userSelect = 'none';
+    document.body.style.webkitUserSelect = 'none';
+    return () => {
+      document.body.style.userSelect = prevUserSelect;
+      document.body.style.webkitUserSelect = prevWebkitUserSelect;
+    };
+  }, [activeId]);
 
   const handleCreate = () => {
     if (!newName.trim()) return;
@@ -168,17 +224,6 @@ export default function ListsPage({ appState }) {
     updateList(editingList.id, { name: editingList.name, description: editingList.description });
     setEditingList(null);
   };
-
-  const openList = state.lists.find(l => l.id === openListId);
-  // Sincronizando com o banco e ainda sem nenhuma lista: mostra carregamento, não "nenhuma lista"
-  const syncingEmpty = !!appState.syncing && state.lists.length === 0;
-  
-  const openListGames = openList
-    ? openList.gameIds.map(id => state.library[id]?.game).filter(Boolean)
-    : [];
-
-  const sortableIds = openListGames.map(g => String(g.id));
-  const activeGame = activeId ? openListGames.find(g => String(g.id) === activeId) : null;
 
   const handleDragStart = ({ active }) => setActiveId(String(active.id));
 
@@ -200,9 +245,9 @@ export default function ListsPage({ appState }) {
   if (openList) {
     return (
       <div className="p-4 sm:p-6 font-main">
-        <button 
+        <button
           type="button"
-          onClick={() => setOpenListId(null)} 
+          onClick={() => { setActiveId(null); setOpenListId(null); }}
           className="flex items-center gap-2 text-white/30 hover:text-white/80 text-sm mb-4 sm:mb-6 transition-all group"
         >
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" /> Voltar para listas
@@ -217,7 +262,7 @@ export default function ListsPage({ appState }) {
             <>
               {openList.description && <span className="block text-white/50">{openList.description}</span>}
               <span className="block text-purple-400/60 text-[10px] sm:text-xs uppercase tracking-widest font-bold mt-1">
-                {openListGames.length} títulos selecionados • Arraste para organizar
+                {openListGames.length} títulos selecionados • Arraste pelo ícone para organizar
               </span>
             </>
           }
@@ -243,30 +288,30 @@ export default function ListsPage({ appState }) {
               <div className="p-3 sm:p-4">
                 <div className="relative">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20" />
-                  <input 
-                    value={addSearch} 
-                    onChange={e => setAddSearch(e.target.value)} 
+                  <input
+                    value={addSearch}
+                    onChange={e => setAddSearch(e.target.value)}
                     placeholder="Filtrar biblioteca..."
-                    className="w-full bg-white/[0.03] border border-white/10 rounded-2xl pl-11 pr-4 py-2.5 sm:py-3 text-white text-sm focus:outline-none focus:border-purple-500/40" 
+                    className="w-full bg-white/[0.03] border border-white/10 rounded-2xl pl-11 pr-4 py-2.5 sm:py-3 text-white text-sm focus:outline-none focus:border-purple-500/40"
                   />
                 </div>
               </div>
               <div className="overflow-y-auto flex-1 px-3 sm:px-4 pb-4 sm:pb-6 space-y-2">
-               {libraryGames
+                {libraryGames
                   .filter(g => {
                     const title = g.title || '';
                     return !addSearch || title.toLowerCase().includes(addSearch.toLowerCase());
                   })
                   .map(g => {
                     const inList = openList.gameIds.includes(g.id);
-                    
+
                     const title = g.title;
                     const cover = g.cover;
-                    const year = g.releaseYear || 'N/A'; 
+                    const year = g.releaseYear || 'N/A';
                     const platforms = g.developer || 'N/A';
 
                     return (
-                      <button 
+                      <button
                         type="button"
                         key={g.id}
                         onClick={() => inList ? removeGameFromList(openList.id, g.id) : addGameToList(openList.id, g.id)}
@@ -316,14 +361,23 @@ export default function ListsPage({ appState }) {
               </div>
             </SortableContext>
 
-            {/* Card que acompanha o mouse enquanto arrasta */}
-            <DragOverlay>
-              {activeGame ? (
-                <div className="rotate-3 scale-105 shadow-2xl cursor-grabbing">
-                  <GameCard game={activeGame} libraryEntry={state.library[activeGame.id]} onClick={() => {}} />
-                </div>
-              ) : null}
-            </DragOverlay>
+            {/* Renderizado em document.body para ficar acima do header fixo do mobile */}
+            {typeof document !== 'undefined' &&
+              createPortal(
+                <DragOverlay dropAnimation={DROP_ANIMATION}>
+                  {activeGame ? (
+                    <div className="rotate-2 scale-105 shadow-2xl shadow-black/60 cursor-grabbing pointer-events-none select-none rounded-xl">
+                      <GameCard
+                        game={activeGame}
+                        libraryEntry={state.library[activeGame.id]}
+                        onClick={() => {}}
+                        disableEffects
+                      />
+                    </div>
+                  ) : null}
+                </DragOverlay>,
+                document.body
+              )}
           </DndContext>
         )}
 
@@ -374,17 +428,17 @@ export default function ListsPage({ appState }) {
         <div className="mb-6 sm:mb-10 p-4 sm:p-6 rounded-3xl border border-purple-500/20 bg-purple-500/5 backdrop-blur-sm animate-in fade-in slide-in-from-top-4 duration-300">
           <h3 className="text-white font-bold mb-3 sm:mb-4 text-base sm:text-lg">Criar Nova Coleção</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 mb-4">
-            <input 
-              value={newName} 
-              onChange={e => setNewName(e.target.value)} 
+            <input
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
               placeholder="Ex: RPGs de Turno, Para Platinar..."
-              className="w-full bg-black/40 border border-white/10 rounded-2xl px-4 sm:px-5 py-3 sm:py-3.5 text-white text-sm focus:outline-none focus:border-purple-500/50" 
+              className="w-full bg-black/40 border border-white/10 rounded-2xl px-4 sm:px-5 py-3 sm:py-3.5 text-white text-sm focus:outline-none focus:border-purple-500/50"
             />
-            <input 
-              value={newDesc} 
-              onChange={e => setNewDesc(e.target.value)} 
+            <input
+              value={newDesc}
+              onChange={e => setNewDesc(e.target.value)}
               placeholder="Uma breve descrição (opcional)"
-              className="w-full bg-black/40 border border-white/10 rounded-2xl px-4 sm:px-5 py-3 sm:py-3.5 text-white text-sm focus:outline-none focus:border-purple-500/50" 
+              className="w-full bg-black/40 border border-white/10 rounded-2xl px-4 sm:px-5 py-3 sm:py-3.5 text-white text-sm focus:outline-none focus:border-purple-500/50"
             />
           </div>
           <div className="flex gap-2 sm:gap-3">
