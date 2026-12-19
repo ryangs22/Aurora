@@ -286,7 +286,7 @@ export function createCosmos({
       return { sprite: c, size };
     };
 
-    const galaxyPos = isMobile ? { x: 0.15, y: 0.78 } : galaxy;
+    const galaxyPos = isMobile ? { x: 0.16, y: 0.63 } : galaxy;
     const gR = unit * (isMobile ? 0.155 : 0.19);
     const galMain = makeGalaxy(gR, { arms: 2, wind: 3.1, stars: isMobile ? 950 : 2800 });
     const gx = W * galaxyPos.x;
@@ -334,7 +334,7 @@ export function createCosmos({
       c0[2] + (c1[2] - c0[2]) * f,
     ];
 
-    const planetPos = isMobile ? { x: 0.86, y: 0.79 } : planet;
+    const planetPos = isMobile ? { x: 0.84, y: 0.86 } : planet;
     const pr = unit * (isMobile ? 0.06 : 0.07);
     const pcx = W * planetPos.x;
     const pcy = H * planetPos.y;
@@ -670,13 +670,13 @@ export function createCosmos({
 
   if (showBodies) {
     // Quasar (Desktop: superior esquerdo | Mobile: canto superior esquerdo)
-    const quasarPos = isMobile ? { x: 0.17, y: 0.1 } : quasar;
+    const quasarPos = isMobile ? { x: 0.84, y: 0.38 } : quasar;
     const qx = W * quasarPos.x;
     const qy = H * quasarPos.y;
     const qJet = unit * (isMobile ? 0.22 : 0.3);
     const qBack = 0.55;
     const qR = unit * (isMobile ? 0.046 : 0.058);
-    const qRot = isMobile ? 0.56 : 0.6;
+    const qRot = isMobile ? -0.52 : 0.6;
     const qHostR = unit * (isMobile ? 0.17 : 0.22);
     const jw = Math.ceil(qJet * 0.8);
     const jh = Math.ceil(qJet * 2.2);
@@ -821,7 +821,7 @@ export function createCosmos({
     };
 
     // Buraco Negro (Desktop: inferior direito | Mobile: canto superior direito)
-    const holePos = isMobile ? { x: 0.84, y: 0.11 } : hole;
+    const holePos = isMobile ? { x: 0.18, y: 0.16 } : hole;
     const hx = W * holePos.x;
     const hy = H * holePos.y;
     const rh = unit * (isMobile ? 0.05 : 0.07);
@@ -960,9 +960,9 @@ export function createCosmos({
   // ---------- 7) ESTRELAS BRILHANTES COM RAIOS ----------
   const brightCoords = isMobile
     ? [
-        [0.08, 0.44, 14],
-        [0.92, 0.49, 14],
-        [0.5, 0.06, 12],
+        [0.86, 0.17, 13],
+        [0.1, 0.4, 13],
+        [0.12, 0.89, 14],
       ]
     : [
         [0.06, 0.46, 26],
