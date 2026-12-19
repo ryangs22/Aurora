@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import {
-  Sparkles, Search, SlidersHorizontal, X, Plus, Rocket, Loader2, RefreshCw, Check
+  Sparkles, Search, SlidersHorizontal, X, Plus, Rocket, Loader2, RefreshCw
 } from 'lucide-react';
 import GameCard from '../components/games/GameCard';
 import GameDetailModal from '../components/games/GameDetailModal';
@@ -14,19 +14,6 @@ const RATING_OPS = [
   { id: 'gt', symbol: '>', label: 'Maior que', hint: 'Apenas jogos acima de' },
 ];
 
-const PLATFORM_OPTIONS = [
-  { value: 'PC', label: 'PC' },
-  { value: 'PlayStation', label: 'PlayStation' },
-  { value: 'Xbox', label: 'Xbox' },
-  { value: 'Nintendo', label: 'Nintendo' },
-  { value: 'Apple Macintosh', label: 'Mac' },
-  { value: 'Linux', label: 'Linux' },
-  { value: 'iOS', label: 'iOS' },
-  { value: 'Android', label: 'Android' },
-  { value: 'SEGA', label: 'SEGA' },
-  { value: 'Web', label: 'Web' },
-];
-
 const RATING_INPUT_REGEX = /^(?:[0-4](?:[.,]\d?)?|5(?:[.,]0?)?)?$/;
 
 const parseRatingValue = (raw) => {
@@ -37,7 +24,7 @@ const parseRatingValue = (raw) => {
   return Math.round(num * 10) / 10;
 };
 
-function FilterInput({ label, values, onAdd, onRemove, placeholder }) {
+function FilterInput({ label, values, onAdd, onRemove, placeholder, helperText }) {
   const [draft, setDraft] = useState('');
 
   const apply = () => {
@@ -73,6 +60,10 @@ function FilterInput({ label, values, onAdd, onRemove, placeholder }) {
           <Plus className="w-4 h-4" />
         </button>
       </div>
+
+      {helperText && (
+        <p className="text-[10px] text-white/30 ml-1 leading-snug">{helperText}</p>
+      )}
 
       {values.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-1">
@@ -137,12 +128,6 @@ export default function SearchPage({ appState }) {
     if (RATING_INPUT_REGEX.test(next)) setRatingDraft(next);
   };
 
-  const togglePlatform = (value) => {
-    setPlatforms((prev) =>
-      prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value]
-    );
-  };
-
   const clearAll = () => {
     setGenres([]);
     setYears([]);
@@ -170,6 +155,7 @@ export default function SearchPage({ appState }) {
 
   useEffect(() => {
     let cancelled = false;
+    setIsLoading(true);
     const timeoutId = setTimeout(() => {
       runFetch(() => cancelled);
     }, 450);
@@ -180,26 +166,10 @@ export default function SearchPage({ appState }) {
     };
   }, [runFetch]);
 
-  // Filtro imediato no cliente enquanto o debounce busca no backend e para alinhar arredondamentos
+  // Mantém apenas ano e nota no cliente para alinhar arredondamento; gêneros e plataformas confiam no resolver do backend
   const filtered = useMemo(() => {
     return apiGames.filter((g) => {
-      if (
-        genres.length &&
-        !genres.every(
-          (genre) =>
-            Array.isArray(g.genres) &&
-            g.genres.some((item) => item.toLowerCase().includes(genre.toLowerCase()))
-        )
-      ) {
-        return false;
-      }
       if (years.length && !years.includes(String(g.releaseYear))) return false;
-      if (
-        platforms.length &&
-        !platforms.every((p) => Array.isArray(g.platforms) && g.platforms.includes(p))
-      ) {
-        return false;
-      }
       if (ratingVal !== null) {
         const r = Number(g.rating) || 0;
         const lo = ratingVal - 0.05 - 1e-6;
@@ -210,10 +180,16 @@ export default function SearchPage({ appState }) {
       }
       return true;
     });
-  }, [apiGames, genres, years, platforms, ratingVal, ratingOp]);
+  }, [apiGames, years, ratingVal, ratingOp]);
 
   const activeFilterCount =
     genres.length + years.length + platforms.length + (ratingVal !== null ? 1 : 0);
+
+  const platformHelperText = platforms.length === 0
+    ? 'Aceita nome completo, família ou sigla (ex.: PC, PS2, Arcade)'
+    : platforms.length === 1
+      ? `Disponível em ${platforms[0]}`
+      : `Simultaneamente em ${platforms.join(' e ')}`;
 
   return (
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-5 sm:space-y-8 pb-24 font-main text-white">
@@ -282,7 +258,7 @@ export default function SearchPage({ appState }) {
 
       {showFilters && (
         <div className="p-4 sm:p-6 rounded-3xl border border-white/10 bg-white/[0.02] backdrop-blur-md space-y-5 sm:space-y-6 animate-in slide-in-from-top-4 duration-300">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
             <FilterInput
               label="Gênero"
               values={genres}
@@ -297,6 +273,15 @@ export default function SearchPage({ appState }) {
               onAdd={(v) => setYears((p) => [...p, v])}
               onRemove={(v) => setYears((p) => p.filter((x) => x !== v))}
               placeholder="2024, 1998..."
+            />
+
+            <FilterInput
+              label="Sistemas Disponíveis"
+              values={platforms}
+              onAdd={(v) => setPlatforms((p) => [...p, v])}
+              onRemove={(v) => setPlatforms((p) => p.filter((x) => x !== v))}
+              placeholder="PC, Arcade, Xbox..."
+              helperText={platformHelperText}
             />
 
             {/* Nota da Comunidade */}
@@ -338,46 +323,6 @@ export default function SearchPage({ appState }) {
                   ? `${currentOp.hint} ${ratingVal.toFixed(1)}`
                   : 'Toque no símbolo para alternar entre =, < e >'}
               </p>
-            </div>
-          </div>
-
-          {/* Sistemas Disponíveis */}
-          <div className="space-y-2.5 pt-1">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 ml-1">
-              <label className="text-[10px] uppercase tracking-[0.2em] font-black text-white/30">
-                Sistemas Disponíveis
-              </label>
-              {platforms.length > 0 && (
-                <span className="text-[10px] text-purple-300/70">
-                  {platforms.length === 1
-                    ? `Disponível em ${PLATFORM_OPTIONS.find((o) => o.value === platforms[0])?.label || platforms[0]}`
-                    : `Simultaneamente em ${platforms
-                        .map((v) => PLATFORM_OPTIONS.find((o) => o.value === v)?.label || v)
-                        .join(' e ')}`}
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {PLATFORM_OPTIONS.map((opt) => {
-                const active = platforms.includes(opt.value);
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => togglePlatform(opt.value)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all active:scale-95 ${
-                      active
-                        ? 'bg-purple-600/30 border-purple-400/60 text-purple-100 shadow-sm shadow-purple-500/20'
-                        : 'bg-white/[0.03] border-white/10 text-white/50 hover:text-white hover:bg-white/[0.07]'
-                    }`}
-                  >
-                    {active && <Check className="w-3.5 h-3.5 flex-shrink-0" />}
-                    {opt.label}
-                  </button>
-                );
-              })}
             </div>
           </div>
 

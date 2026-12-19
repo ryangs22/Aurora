@@ -274,7 +274,6 @@ async def _cached_igdb_post(endpoint: str, query: str):
     _cache_set(key, data)
     return data
 
-
 # --- Conversão IGDB -> formato que o frontend já usa ---
 # --- Conversão IGDB -> formato que o frontend já usa ---
 GENRE_MAP = {
@@ -334,32 +333,72 @@ _meta_cache: dict = {}
 _meta_lock = asyncio.Lock()
 
 
-async def _get_platform_family_ids() -> dict[str, list[int]]:
+async def _get_platform_catalog() -> list[tuple[int, str, str, str]]:
+    """Retorna [(id, nome_igdb, sigla_igdb, familia_exibida), ...] com cache de 24h."""
     now = time.time()
     async with _meta_lock:
         entry = _meta_cache.get("platforms")
         if entry and now - entry[0] <= META_CACHE_TTL_SECONDS:
             return entry[1]
         try:
-            family_map: dict[str, list[int]] = {}
+            catalog: list[tuple[int, str, str, str]] = []
             offset = 0
             while True:
                 batch = await _igdb_post(
                     "platforms",
-                    f"fields id, name; limit 500; offset {offset};",
+                    f"fields id, name, abbreviation; limit 500; offset {offset};",
                 )
+                if not batch:
+                    break
                 for p in batch:
-                    fam = _platform_family(p.get("name", ""))
-                    family_map.setdefault(fam, []).append(int(p["id"]))
+                    if p.get("id") is None or not p.get("name"):
+                        continue
+                    raw_name = p["name"]
+                    abbr = p.get("abbreviation") or ""
+                    fam = _platform_family(raw_name)
+                    catalog.append((int(p["id"]), raw_name, abbr, fam))
                 if len(batch) < 500:
                     break
                 offset += 500
-            _meta_cache["platforms"] = (time.time(), family_map)
-            return family_map
+            _meta_cache["platforms"] = (time.time(), catalog)
+            return catalog
         except HTTPException:
             if entry:
                 return entry[1]
             raise
+
+
+def _resolve_platform_ids(term: str, catalog: list[tuple[int, str, str, str]]) -> list[int]:
+    t = term.strip().lower()
+    if not t:
+        return []
+
+    # 1) Exato no nome exibido no app (evita "PC" puxar "PC Engine" ou "Amstrad CPC")
+    exact_family = [pid for pid, _, _, fam in catalog if fam.lower() == t]
+    if exact_family:
+        return _unique(exact_family)
+
+    # 2) Exato na sigla da IGDB (ex.: "PS2", "SNES", "N64", "NES", "GBA")
+    exact_abbr = [pid for pid, _, abbr, _ in catalog if abbr and abbr.lower() == t]
+    if exact_abbr:
+        return _unique(exact_abbr)
+
+    # 3) Parcial no nome exibido (ex.: "Mac" -> "Apple Macintosh", "Disk System", "Atari")
+    partial_family = [pid for pid, _, _, fam in catalog if t in fam.lower()]
+    if partial_family:
+        return _unique(partial_family)
+
+    # 4) Exato no nome original da IGDB (ex.: "Nintendo 64")
+    exact_raw = [pid for pid, raw, _, _ in catalog if raw.lower() == t]
+    if exact_raw:
+        return _unique(exact_raw)
+
+    # 5) Parcial no nome original ou sigla (ex.: "Switch", "Windows", "PlayStation 2")
+    partial_raw = [
+        pid for pid, raw, abbr, _ in catalog
+        if t in raw.lower() or (abbr and t in abbr.lower())
+    ]
+    return _unique(partial_raw)
 
 
 async def _get_genre_catalog() -> list[tuple[int, str]]:
@@ -463,9 +502,9 @@ async def list_games(
     min_votes: int = None,                           # mínimo de avaliações
     rating_val: float = Query(None, ge=0, le=5),     # 0-5 (escala exibida no app)
     rating_op: str = "eq",                           # eq (=) | lt (<) | gt (>)
-    platforms: str = None,                           # ex.: "PC,Xbox" (lógica E entre famílias)
-    genres: str = None,                              # ex.: "Action,RPG" (lógica E entre gêneros)
-    years: str = None,                               # ex.: "2024,1998" (lógica OU entre anos)
+    platforms: str = None,                           # ex.: "PC,Xbox" ou "Arcade,Family Computer" (lógica E)
+    genres: str = None,                              # ex.: "Action,RPG" (lógica E)
+    years: str = None,                               # ex.: "2024,1998" (lógica OU)
     page: int = Query(1, ge=1, le=100),
     page_size: int = Query(40, ge=1, le=50),
 ):
@@ -538,14 +577,13 @@ async def list_games(
                     return {"results": [], "count": 0}
                 where.append(f"genres = ({','.join(str(i) for i in ids)})")
 
-    # Filtro por sistemas/plataformas (E entre famílias selecionadas; OU dentro da mesma família)
+    # Filtro por sistemas/plataformas (E entre termos digitados; aceita família, sigla ou nome IGDB)
     if platforms:
         req_platforms = _unique([p.strip() for p in platforms.split(",") if p.strip()])
         if req_platforms:
-            family_map = await _get_platform_family_ids()
-            lookup = {k.lower(): v for k, v in family_map.items()}
+            catalog = await _get_platform_catalog()
             for plat in req_platforms:
-                ids = lookup.get(plat.lower())
+                ids = _resolve_platform_ids(plat, catalog)
                 if not ids:
                     return {"results": [], "count": 0}
                 where.append(f"platforms = ({','.join(str(i) for i in ids)})")
@@ -599,6 +637,18 @@ async def list_games(
     raw = await _cached_igdb_post("games", query)
     results = [_normalize_game(g) for g in raw]
     return {"results": results, "count": len(results)}
+
+
+@app.get("/api/games/{game_id}")
+async def game_details(game_id: str):
+    if not game_id.isdigit():
+        raise HTTPException(status_code=400, detail="ID de jogo inválido.")
+
+    query = f"fields {GAME_FIELDS}; where id = {int(game_id)}; limit 1;"
+    raw = await _cached_igdb_post("games", query)
+    if not raw:
+        raise HTTPException(status_code=404, detail="Jogo não encontrado na IGDB.")
+    return _normalize_game(raw[0])
 
 
 # ==========================================
