@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Search, Library, ListMusic, User, TrendingUp, LogOut, Menu, X, Sparkles, Zap, Award } from 'lucide-react';
-import StarfieldBackground from '../StarfieldBackground';
 import AuroraLogo from './AuroraLogo';
 import { LIB_RANKS, RATING_TITLES, getRank, getNextRank, getProgress } from '../../lib/ranks';
 
@@ -37,7 +36,10 @@ function RankTag({ rank, nextRank, count, prefix = '', icon: Icon }) {
         className="px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-[10px] font-black uppercase tracking-widest"
         style={{ borderColor: `${rank.color}30`, background: `${rank.color}10`, color: rank.color }}
       >
-        <span className="flex items-center gap-1.5 min-w-0"><Icon className="w-3 h-3 flex-shrink-0" /><span className="truncate">{prefix}{rank.name}</span></span>
+        <span className="flex items-center gap-1.5 min-w-0">
+          <Icon className="w-3 h-3 flex-shrink-0" />
+          <span className="truncate">{prefix}{rank.name}</span>
+        </span>
         <span className="text-white/30 font-bold flex-shrink-0">{nextRank ? `${count}/${nextRank.min}` : 'Máx'}</span>
       </div>
       <div className="h-1 mt-1.5 rounded-full bg-white/5 overflow-hidden">
@@ -62,7 +64,7 @@ function SidebarContent({ user, info, currentPage, onNavigate, onLogout, showLog
       )}
 
       <nav className="flex flex-col gap-1">
-        {NAV_ITEMS.map(item => (
+        {NAV_ITEMS.map((item) => (
           <NavLink key={item.id} item={item} active={currentPage === item.id} onSelect={onNavigate} />
         ))}
       </nav>
@@ -106,7 +108,7 @@ function SidebarContent({ user, info, currentPage, onNavigate, onLogout, showLog
               { label: 'Gênero favorito', value: stats.favGenre },
               { label: 'Menos explorado', value: stats.leastGenre },
               { label: 'Tempo de voo', value: `${stats.hours}h` },
-            ].map(row => (
+            ].map((row) => (
               <div key={row.label} className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="text-white/30">{row.label}</span>
                 <span className="text-white/75 font-semibold truncate">{row.value}</span>
@@ -132,17 +134,17 @@ export default function AppShell({ user, library, onLogout, currentPage, onNavig
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const info = useMemo(() => {
-    const entries = Object.values(library || {}).filter(g => g && g.status);
+    const entries = Object.values(library || {}).filter((g) => g && g.status);
     const genreCount = {};
-    entries.forEach(g => {
+    entries.forEach((g) => {
       const data = g.game || g.gameInfo || g;
-      (Array.isArray(data.genres) ? data.genres : []).forEach(x => {
+      (Array.isArray(data.genres) ? data.genres : []).forEach((x) => {
         if (x && typeof x === 'string' && x !== 'N/A') genreCount[x] = (genreCount[x] || 0) + 1;
       });
     });
     const sorted = Object.entries(genreCount).sort((a, b) => b[1] - a[1]);
     const libCount = entries.length;
-    const ratedCount = entries.filter(g => Number(g.rating) > 0).length;
+    const ratedCount = entries.filter((g) => Number(g.rating) > 0).length;
     return {
       stats: {
         libCount,
@@ -171,35 +173,35 @@ export default function AppShell({ user, library, onLogout, currentPage, onNavig
     };
   }, [mobileOpen]);
 
-  const handleNavigate = (id) => { onNavigate(id); setMobileOpen(false); };
+  const handleNavigate = (id) => {
+    onNavigate(id);
+    setMobileOpen(false);
+  };
 
   return (
-    <div className="relative min-h-[100dvh] bg-black overflow-x-hidden">
-      <StarfieldBackground />
-      {/* Nebulosas */}
-      <div className="fixed inset-0 pointer-events-none" style={{ zIndex: 1 }}>
-        <div style={{ position: 'absolute', top: '-5%', left: '-10%', width: '70vw', height: '70vw', background: 'radial-gradient(ellipse at 40% 40%, rgba(140,60,255,0.55) 0%, rgba(100,50,220,0.35) 25%, rgba(60,90,210,0.18) 50%, transparent 72%)', filter: 'blur(60px)', borderRadius: '60% 40% 55% 45%', transform: 'rotate(-20deg)' }} />
-        <div style={{ position: 'absolute', bottom: '-10%', right: '-5%', width: '65vw', height: '60vw', background: 'radial-gradient(ellipse at 55% 55%, rgba(100,50,230,0.5) 0%, rgba(70,110,230,0.3) 30%, rgba(110,60,200,0.14) 55%, transparent 72%)', filter: 'blur(55px)', borderRadius: '45% 60% 40% 55%', transform: 'rotate(15deg)' }} />
-        <div style={{ position: 'absolute', top: '30%', left: '15%', width: '70vw', height: '40vw', background: 'radial-gradient(ellipse at 50% 50%, rgba(80,40,190,0.3) 0%, rgba(60,90,200,0.18) 40%, transparent 68%)', filter: 'blur(70px)', borderRadius: '50%' }} />
-      </div>
-      <div className="fixed inset-0 bg-gradient-to-b from-transparent via-black/20 to-black/60 pointer-events-none" style={{ zIndex: 2 }} />
+    <div className="relative min-h-[100dvh] bg-transparent overflow-x-hidden">
+      <div aria-hidden="true" className="cosmos-scrim-app" />
 
       {/* Sidebar Desktop */}
-      <aside className="hidden md:flex fixed left-0 top-0 h-full w-60 flex-col z-[60]"
-        style={{ background: 'rgba(8,4,20,0.75)', backdropFilter: 'blur(20px)', borderRight: '1px solid rgba(255,255,255,0.06)' }}>
+      <aside
+        className="hidden md:flex fixed left-0 top-0 h-full w-60 flex-col z-[60]"
+        style={{ background: 'rgba(8,4,20,0.75)', backdropFilter: 'blur(20px)', borderRight: '1px solid rgba(255,255,255,0.06)' }}
+      >
         <SidebarContent user={user} info={info} currentPage={currentPage} onNavigate={handleNavigate} onLogout={onLogout} />
       </aside>
 
       {/* Mobile header: altura fixa (h-16) e acima do overlay (z-[90]) */}
-      <header className="md:hidden fixed top-0 left-0 right-0 z-[90] h-16 flex items-center justify-between pl-4 pr-3"
-        style={{ background: 'rgba(8,4,20,0.85)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+      <header
+        className="md:hidden fixed top-0 left-0 right-0 z-[90] h-16 flex items-center justify-between pl-4 pr-3"
+        style={{ background: 'rgba(8,4,20,0.85)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.06)' }}
+      >
         {/* pointer-events-none: nada do logo (estrelas/canvas) pode interceptar cliques */}
         <div className="flex items-center h-full pointer-events-none select-none">
           <AuroraLogo className="text-xl tracking-[0.12em]" />
         </div>
         <button
           type="button"
-          onClick={() => setMobileOpen(prev => !prev)}
+          onClick={() => setMobileOpen((prev) => !prev)}
           aria-label={mobileOpen ? 'Fechar menu' : 'Abrir menu'}
           aria-expanded={mobileOpen}
           className="relative z-10 flex items-center justify-center w-11 h-11 rounded-xl text-white/60 hover:text-white active:bg-white/10 transition-colors touch-manipulation"
@@ -212,8 +214,10 @@ export default function AppShell({ user, library, onLogout, currentPage, onNavig
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-[70]">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute left-0 top-0 h-full w-64 max-w-[85vw] pt-16 z-[80]"
-            style={{ background: 'rgba(8,4,20,0.95)', backdropFilter: 'blur(20px)', borderRight: '1px solid rgba(255,255,255,0.08)' }}>
+          <aside
+            className="absolute left-0 top-0 h-full w-64 max-w-[85vw] pt-16 z-[80]"
+            style={{ background: 'rgba(8,4,20,0.95)', backdropFilter: 'blur(20px)', borderRight: '1px solid rgba(255,255,255,0.08)' }}
+          >
             <SidebarContent user={user} info={info} currentPage={currentPage} onNavigate={handleNavigate} onLogout={onLogout} showLogo={false} />
           </aside>
         </div>

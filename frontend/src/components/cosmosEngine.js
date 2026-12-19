@@ -1,6 +1,6 @@
 // src/components/cosmosEngine.js
 // Motor do fundo cósmico (canvas puro, sem dependências).
-// Otimizado para 60 FPS constantes no scroll e composição limpa em telas < 768px.
+// Otimizado para 60 FPS constantes e composição limpa em telas < 768px.
 
 const TAU = Math.PI * 2;
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -32,7 +32,7 @@ export function createCosmos({
   height: H,
   dpr = 1,
   makeCanvas,
-  mobileMode = 'balanced', // 'balanced' (galáxia embaixo + planeta) | 'minimal' (só aurora e estrelas)
+  mobileMode = 'balanced', // 'balanced' (quasar + buraco negro + galáxia + planeta) | 'minimal' (só aurora e estrelas)
   hole = { x: 0.88, y: 0.82 },
   galaxy = { x: 0.84, y: 0.17 },
   companion = { x: 0.29, y: 0.47 },
@@ -55,14 +55,16 @@ export function createCosmos({
 
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
-  const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
+  // Sem desynchronized: evita tearing/linhas quebradas em GPUs mobile
+  const ctx = canvas.getContext('2d', { alpha: true });
 
   const auroraScale = isMobile ? 9 : 11;
   const lw = Math.max(32, Math.ceil(W / auroraScale));
   const lh = Math.max(32, Math.ceil(H / auroraScale));
   aurora.width = lw;
   aurora.height = lh;
-  const actx = aurora.getContext('2d', { alpha: false });
+  // alpha: true para compor sobre o gradiente roxo instantâneo definido em .cosmos-backdrop
+  const actx = aurora.getContext('2d', { alpha: true });
 
   // ---------- Sprites reutilizáveis ----------
   const makeDot = (rgb) => {
@@ -120,39 +122,19 @@ export function createCosmos({
   const dotGold = makeDot([255, 215, 150]);
   const crossFlareSprite = makeCrossFlare();
 
-  // ---------- 1) AURORA ESPACIAL ROXA ----------
-  // Fundo base roxo cósmico profundo para nunca ficar preto chapado no mobile
-  const auroraBaseGrad = actx.createLinearGradient(0, 0, 0, lh);
-  auroraBaseGrad.addColorStop(0, '#0c061c');
-  auroraBaseGrad.addColorStop(0.35, '#160b30');
-  auroraBaseGrad.addColorStop(0.7, '#130929');
-  auroraBaseGrad.addColorStop(1, '#090516');
-
-  const auroraGlowGrad = actx.createRadialGradient(
-    lw * 0.5,
-    lh * 0.45,
-    0,
-    lw * 0.5,
-    lh * 0.45,
-    Math.max(lw, lh) * 0.75
-  );
-  auroraGlowGrad.addColorStop(0, 'rgba(135, 65, 235, 0.34)');
-  auroraGlowGrad.addColorStop(0.55, 'rgba(85, 45, 165, 0.16)');
-  auroraGlowGrad.addColorStop(1, 'rgba(12, 6, 28, 0)');
-
-  // No mobile/retrato, aumentamos a altura e espaçamento vertical das cortinas
-  // para preencher toda a tela sem espremer as ondas horizontais.
-  const ribbonConfigs = isMobile || isPortrait
-    ? [
-        { rgb: [155, 85, 255], base: 0.32, amp: 0.06, f1: 1.0, s1: 0.02, f2: 2.2, s2: -0.03, h: 0.46, a: 0.36 },
-        { rgb: [245, 95, 195], base: 0.56, amp: 0.06, f1: 0.9, s1: -0.016, f2: 2.0, s2: 0.025, h: 0.42, a: 0.25 },
-        { rgb: [85, 130, 255], base: 0.80, amp: 0.07, f1: 1.2, s1: 0.015, f2: 2.5, s2: -0.022, h: 0.44, a: 0.28 },
-      ]
-    : [
-        { rgb: [150, 80, 255], base: 0.30, amp: 0.07, f1: 1.6, s1: 0.02, f2: 4.1, s2: -0.032, h: 0.28, a: 0.32 },
-        { rgb: [255, 90, 190], base: 0.45, amp: 0.06, f1: 1.2, s1: -0.016, f2: 3.4, s2: 0.026, h: 0.22, a: 0.22 },
-        { rgb: [70, 140, 255], base: 0.60, amp: 0.08, f1: 2.1, s1: 0.014, f2: 5.0, s2: -0.024, h: 0.24, a: 0.26 },
-      ];
+  // ---------- 1) CORTINAS ANIMADAS DA AURORA (transparentes sobre o fundo roxo CSS) ----------
+  const ribbonConfigs =
+    isMobile || isPortrait
+      ? [
+          { rgb: [155, 85, 255], base: 0.32, amp: 0.06, f1: 1.0, s1: 0.02, f2: 2.2, s2: -0.03, h: 0.44, a: 0.32 },
+          { rgb: [245, 95, 195], base: 0.56, amp: 0.06, f1: 0.9, s1: -0.016, f2: 2.0, s2: 0.025, h: 0.4, a: 0.24 },
+          { rgb: [85, 130, 255], base: 0.8, amp: 0.07, f1: 1.2, s1: 0.015, f2: 2.5, s2: -0.022, h: 0.42, a: 0.26 },
+        ]
+      : [
+          { rgb: [150, 80, 255], base: 0.3, amp: 0.07, f1: 1.6, s1: 0.02, f2: 4.1, s2: -0.032, h: 0.28, a: 0.3 },
+          { rgb: [255, 90, 190], base: 0.45, amp: 0.06, f1: 1.2, s1: -0.016, f2: 3.4, s2: 0.026, h: 0.22, a: 0.2 },
+          { rgb: [70, 140, 255], base: 0.6, amp: 0.08, f1: 2.1, s1: 0.014, f2: 5.0, s2: -0.024, h: 0.24, a: 0.24 },
+        ];
 
   const ribbons = ribbonConfigs.map((ribbon, index) => {
     const c = createOffscreen(2, 64);
@@ -174,11 +156,7 @@ export function createCosmos({
   const drawAurora = (t) => {
     actx.globalCompositeOperation = 'source-over';
     actx.globalAlpha = 1;
-    actx.fillStyle = auroraBaseGrad;
-    actx.fillRect(0, 0, lw, lh);
-
-    actx.fillStyle = auroraGlowGrad;
-    actx.fillRect(0, 0, lw, lh);
+    actx.clearRect(0, 0, lw, lh);
 
     actx.globalCompositeOperation = 'lighter';
     for (const r of ribbons) {
@@ -208,7 +186,7 @@ export function createCosmos({
   {
     const g = starLayer.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const starCount = Math.round((isMobile ? 130 : 210) * area);
+    const starCount = Math.round((isMobile ? 180 : 210) * area);
     for (let i = 0; i < starCount; i++) {
       const r = Math.random() < 0.88 ? rand(0.35, 0.9) : rand(0.9, 1.45);
       const tint = Math.random();
@@ -224,7 +202,7 @@ export function createCosmos({
     }
   }
 
-  const twinkles = Array.from({ length: Math.round((isMobile ? 28 : 45) * area) }, () => ({
+  const twinkles = Array.from({ length: Math.round((isMobile ? 42 : 45) * area) }, () => ({
     x: rand(0, W),
     y: rand(0, H),
     s: rand(2.6, 5.6),
@@ -237,7 +215,7 @@ export function createCosmos({
   const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;
   const showBodies = !isMobile || mobileMode !== 'minimal';
 
-  // ---------- 3) GALÁXIA ESPIRAL (Desktop: topo direito | Mobile: lateral inferior esquerda, longe do título) ----------
+  // ---------- 3) GALÁXIA ESPIRAL (Desktop: topo direito | Mobile: canto inferior esquerdo) ----------
   let drawMainGalaxy = null;
   if (showBodies) {
     const makeGalaxy = (R, { arms = 2, wind = 3.0, stars = 2200 } = {}) => {
@@ -289,7 +267,7 @@ export function createCosmos({
         );
       }
 
-      for (let i = 0; i < 38; i++) {
+      for (let i = 0; i < (isMobile ? 24 : 38); i++) {
         const [x, y] = armPoint(i % arms, rand(0.25, 0.95), rand(-0.05, 0.05));
         const sz = rand(6, 13);
         g.globalAlpha = rand(0.6, 1);
@@ -308,13 +286,12 @@ export function createCosmos({
       return { sprite: c, size };
     };
 
-    // No mobile, desloca a galáxia para baixo na esquerda (y: 0.62) para não misturar com o título AURORA
-    const galaxyPos = isMobile ? { x: 0.14, y: 0.62 } : galaxy;
-    const gR = unit * (isMobile ? 0.18 : 0.19);
-    const galMain = makeGalaxy(gR, { arms: 2, wind: 3.1, stars: isMobile ? 1200 : 2800 });
+    const galaxyPos = isMobile ? { x: 0.15, y: 0.78 } : galaxy;
+    const gR = unit * (isMobile ? 0.155 : 0.19);
+    const galMain = makeGalaxy(gR, { arms: 2, wind: 3.1, stars: isMobile ? 950 : 2800 });
     const gx = W * galaxyPos.x;
     const gy = H * galaxyPos.y;
-    const galAlpha = isMobile ? 0.76 : 0.95;
+    const galAlpha = isMobile ? 0.82 : 0.95;
 
     drawMainGalaxy = (t) => {
       ctx.save();
@@ -328,7 +305,7 @@ export function createCosmos({
     };
   }
 
-  // ---------- 4) PLANETA ANELADO (Desktop: canto inferior esquerdo | Mobile: canto inferior direito como contrapeso) ----------
+  // ---------- 4) PLANETA ANELADO (Desktop: inferior esquerdo | Mobile: inferior direito) ----------
   let drawPlanet = null;
   if (showBodies) {
     const hash2 = (x, y, sd) => {
@@ -357,8 +334,8 @@ export function createCosmos({
       c0[2] + (c1[2] - c0[2]) * f,
     ];
 
-    const planetPos = isMobile ? { x: 0.88, y: 0.86 } : planet;
-    const pr = unit * (isMobile ? 0.068 : 0.07);
+    const planetPos = isMobile ? { x: 0.86, y: 0.79 } : planet;
+    const pr = unit * (isMobile ? 0.06 : 0.07);
     const pcx = W * planetPos.x;
     const pcy = H * planetPos.y;
     const tiltP = 0.3;
@@ -435,7 +412,7 @@ export function createCosmos({
       return [150 * k, 175 * k, 230 * k];
     });
 
-    const rockScale = isMobile ? 0.55 : 1;
+    const rockScale = isMobile ? 0.5 : 1;
     const ringLayers = [
       { a: 1.25, b: 1.5, n: Math.round(22 * rockScale), rgb: [255, 160, 205], size: [1.5, 2.8], al: [0.45, 0.85], band: 0.15 },
       { a: 1.6, b: 2.05, n: Math.round(52 * rockScale), rgb: [255, 232, 240], size: [1.5, 3.0], al: [0.55, 1], band: 0.24 },
@@ -557,7 +534,7 @@ export function createCosmos({
     };
 
     drawPlanet = (t) => {
-      const baseAlpha = isMobile ? 0.85 : 1;
+      const baseAlpha = isMobile ? 0.88 : 1;
       ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = 'rgb(200,180,255)';
       ctx.lineWidth = 1;
@@ -592,13 +569,9 @@ export function createCosmos({
     };
   }
 
-  // ---------- 5) CORPOS EXTRAS (APENAS DESKTOP >= 768px) ----------
+  // ---------- 5) GALÁXIA EM ANEL (APENAS DESKTOP >= 768px) ----------
   let drawRing = null;
-  let drawQuasar = null;
-  let drawBlackHole = null;
-
   if (!isMobile) {
-    // Galáxia em anel
     const kx = W * companion.x;
     const ky = H * companion.y;
     const rR = unit * 0.09;
@@ -689,14 +662,22 @@ export function createCosmos({
       ctx.drawImage(dotGold, -rR * 0.25, -rR * 0.25, rR * 0.5, rR * 0.5);
       ctx.restore();
     };
+  }
 
-    // Quasar
-    const qx = W * quasar.x;
-    const qy = H * quasar.y;
-    const qJet = unit * 0.3;
+  // ---------- 6) QUASAR E BURACO NEGRO (Desktop e Mobile) ----------
+  let drawQuasar = null;
+  let drawBlackHole = null;
+
+  if (showBodies) {
+    // Quasar (Desktop: superior esquerdo | Mobile: canto superior esquerdo)
+    const quasarPos = isMobile ? { x: 0.17, y: 0.1 } : quasar;
+    const qx = W * quasarPos.x;
+    const qy = H * quasarPos.y;
+    const qJet = unit * (isMobile ? 0.22 : 0.3);
     const qBack = 0.55;
-    const qR = unit * 0.058;
-    const qRot = 0.6;
+    const qR = unit * (isMobile ? 0.046 : 0.058);
+    const qRot = isMobile ? 0.56 : 0.6;
+    const qHostR = unit * (isMobile ? 0.17 : 0.22);
     const jw = Math.ceil(qJet * 0.8);
     const jh = Math.ceil(qJet * 2.2);
     const jetSprite = createOffscreen(jw, jh);
@@ -704,6 +685,7 @@ export function createCosmos({
       const g = jetSprite.getContext('2d');
       const mx = jw / 2;
       const my = jh / 2;
+      const jetSteps = isMobile ? 90 : 200;
       for (const dir of [-1, 1]) {
         const len = dir < 0 ? qJet : qJet * qBack;
         const amp = dir < 0 ? 1 : 0.6;
@@ -719,8 +701,8 @@ export function createCosmos({
         g.lineTo(mx + qJet * 0.09 * (len / qJet), my + dir * len);
         g.lineTo(mx + 3, my);
         g.fill();
-        for (let k = 0; k < 200; k++) {
-          const u = k / 200;
+        for (let k = 0; k < jetSteps; k++) {
+          const u = k / jetSteps;
           const sz = qJet * (0.035 + 0.1 * u);
           const spr = u < 0.15 ? dotWhite : u < 0.5 ? dotCyan : u < 0.8 ? dotBlue : dotViolet;
           g.globalAlpha = 0.34 * amp * Math.pow(1 - u, 1.2);
@@ -740,19 +722,19 @@ export function createCosmos({
       }
     }
 
-    const qHostGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, unit * 0.22);
+    const qHostGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, qHostR);
     qHostGrad.addColorStop(0, 'rgba(200,130,255,0.32)');
     qHostGrad.addColorStop(0.5, 'rgba(110,110,255,0.13)');
     qHostGrad.addColorStop(1, 'rgba(80,120,255,0)');
 
-    const qKnots = Array.from({ length: 10 }, (_, i) => ({
+    const qKnots = Array.from({ length: isMobile ? 6 : 10 }, (_, i) => ({
       u: Math.random(),
       dir: i % 3 ? -1 : 1,
       sp: rand(0.16, 0.32),
       s: rand(9, 16),
       ph: rand(0, TAU),
     }));
-    const qDisk = Array.from({ length: 115 }, () => {
+    const qDisk = Array.from({ length: isMobile ? 60 : 115 }, () => {
       const r = qR * (0.5 + 2.7 * Math.pow(Math.random(), 1.4));
       const u = (r - qR * 0.5) / (qR * 2.7);
       return {
@@ -764,9 +746,9 @@ export function createCosmos({
         al: rand(0.55, 1),
       };
     });
-    const qStars = Array.from({ length: 24 }, () => ({
-      x: gauss() * unit * 0.1,
-      y: gauss() * unit * 0.065,
+    const qStars = Array.from({ length: isMobile ? 12 : 24 }, () => ({
+      x: gauss() * unit * (isMobile ? 0.08 : 0.1),
+      y: gauss() * unit * (isMobile ? 0.05 : 0.065),
       s: rand(2.2, 5),
       ph: rand(0, TAU),
       sp: rand(1, 3),
@@ -779,9 +761,9 @@ export function createCosmos({
       ctx.rotate(qRot);
       ctx.save();
       ctx.scale(1, 0.55);
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = isMobile ? 0.9 : 1;
       ctx.fillStyle = qHostGrad;
-      ctx.fillRect(-unit * 0.22, -unit * 0.22, unit * 0.44, unit * 0.44);
+      ctx.fillRect(-qHostR, -qHostR, qHostR * 2, qHostR * 2);
       ctx.restore();
 
       for (const st of qStars) {
@@ -790,7 +772,7 @@ export function createCosmos({
         ctx.drawImage(st.spr, st.x - st.s / 2, st.y - st.s / 2, st.s, st.s);
       }
 
-      ctx.globalAlpha = 0.85 + 0.15 * Math.sin(t * 1.9);
+      ctx.globalAlpha = (isMobile ? 0.78 : 0.85) + 0.15 * Math.sin(t * 1.9);
       ctx.drawImage(jetSprite, -jw / 2, -jh / 2);
 
       for (const k of qKnots) {
@@ -809,7 +791,7 @@ export function createCosmos({
         ctx.drawImage(ramp[p.bucket], Math.cos(ang) * p.r - p.s / 2, Math.sin(ang) * p.r * 0.3 - p.s / 2, p.s, p.s);
       }
 
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = isMobile ? 1.3 : 1.6;
       [
         [1.0, 0.55, '255,200,235'],
         [1.7, 0.35, '200,140,255'],
@@ -838,18 +820,19 @@ export function createCosmos({
       ctx.restore();
     };
 
-    // Buraco Negro
-    const hx = W * hole.x;
-    const hy = H * hole.y;
-    const rh = unit * 0.07;
-    const diskIn = rh * 1.7;
-    const diskOut = rh * 4.6;
+    // Buraco Negro (Desktop: inferior direito | Mobile: canto superior direito)
+    const holePos = isMobile ? { x: 0.84, y: 0.11 } : hole;
+    const hx = W * holePos.x;
+    const hy = H * holePos.y;
+    const rh = unit * (isMobile ? 0.05 : 0.07);
+    const diskIn = rh * (isMobile ? 1.65 : 1.7);
+    const diskOut = rh * (isMobile ? 4.1 : 4.6);
     const tilt = 0.27;
     const phi = -0.2;
     const cphi = Math.cos(phi);
     const sphi = Math.sin(phi);
 
-    const disk = Array.from({ length: 170 }, () => {
+    const disk = Array.from({ length: isMobile ? 85 : 170 }, () => {
       const r = diskIn + (diskOut - diskIn) * Math.pow(Math.random(), 1.5);
       const u = (r - diskIn) / (diskOut - diskIn);
       return {
@@ -857,18 +840,18 @@ export function createCosmos({
         a: rand(0, TAU),
         w: 0.85 * Math.pow(diskIn / r, 1.5),
         bucket: Math.min(BUCKETS - 1, Math.floor(Math.pow(u, 0.8) * (BUCKETS - 1))),
-        s: rand(3.8, 7.4) * (1 - u * 0.4),
+        s: rand(3.2, isMobile ? 5.8 : 7.4) * (1 - u * 0.4),
         al: rand(0.55, 1),
       };
     });
 
-    const bhHaloParticles = Array.from({ length: 65 }, () => {
+    const bhHaloParticles = Array.from({ length: isMobile ? 32 : 65 }, () => {
       const upper = Math.random() < 0.82;
       return {
         th: upper ? rand(Math.PI, TAU) : rand(0, Math.PI),
         rho: rh * (1.1 + 0.85 * Math.pow(Math.random(), 2.2)) * (upper ? 1 : 0.75),
         bucket: Math.floor(rand(0, 6)),
-        s: rand(3.0, 5.6),
+        s: rand(2.6, isMobile ? 4.6 : 5.6),
         al: upper ? rand(0.4, 0.85) : rand(0.2, 0.45),
       };
     });
@@ -930,7 +913,7 @@ export function createCosmos({
 
     drawBlackHole = (t) => {
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = isMobile ? 0.9 : 1;
       ctx.fillStyle = bhGlowGrad;
       ctx.fillRect(hx - diskOut * 1.6, hy - diskOut * 1.6, diskOut * 3.2, diskOut * 3.2);
 
@@ -974,11 +957,12 @@ export function createCosmos({
     };
   }
 
-  // ---------- 6) ESTRELAS BRILHANTES COM RAIOS (longe do topo central no mobile) ----------
+  // ---------- 7) ESTRELAS BRILHANTES COM RAIOS ----------
   const brightCoords = isMobile
     ? [
-        [0.08, 0.44, 15],
-        [0.92, 0.52, 15],
+        [0.08, 0.44, 14],
+        [0.92, 0.49, 14],
+        [0.5, 0.06, 12],
       ]
     : [
         [0.06, 0.46, 26],
@@ -1005,7 +989,7 @@ export function createCosmos({
     ctx.drawImage(crossFlareSprite, b.x - span / 2, b.y - span / 2, span, span);
   };
 
-  // ---------- 7) POEIRA ESTELAR & ESTRELAS CADENTES ----------
+  // ---------- 8) POEIRA ESTELAR & ESTRELAS CADENTES ----------
   const dust = Array.from({ length: Math.round((isMobile ? 20 : 48) * area) }, () => ({
     x: rand(0, W),
     y: rand(0, H),
@@ -1037,12 +1021,12 @@ export function createCosmos({
 
   // ---------- RENDER LOOP (60 FPS) ----------
   let lastT = 0;
-  const render = (t, forceAurora = false) => {
+  const render = (t) => {
     let dt = t - lastT;
     if (dt < 0 || dt > 0.2) dt = 0.016;
     lastT = t;
 
-    drawAurora(t, forceAurora);
+    drawAurora(t);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);

@@ -1,10 +1,10 @@
-// Título animado da tela de login (AURORA + subtítulo GAME TRACKER, na mesma animação). A animação em si está em auroraTitleEngine.js.
-// - Clique no título: a animação recomeça.
-// - Passe o mouse (ou o dedo) sobre as letras: as estrelas se afastam e voltam.
-// - Na 2ª visita na mesma sessão a animação roda mais rápido.
-// - Quem usa "reduzir movimento" no sistema vê o título parado, só com os brilhos.
 import { useEffect, useRef, useState } from 'react';
 import { createAuroraEngine } from './auroraTitleEngine';
+
+const estimateInitialHeight = (maxWidth) => {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : maxWidth;
+  return Math.round(Math.min(maxWidth, Math.max(200, vw - 32)) * 0.3);
+};
 
 export default function AuroraTitle({ text = 'AURORA', subtitle = 'GAME TRACKER', maxWidth = 600, className = '' }) {
   const wrapRef = useRef(null);
@@ -12,7 +12,7 @@ export default function AuroraTitle({ text = 'AURORA', subtitle = 'GAME TRACKER'
   const probeRef = useRef(null);
   const subProbeRef = useRef(null);
   const controls = useRef({ replay: () => {}, setPointer: () => {} });
-  const [height, setHeight] = useState(Math.round(maxWidth * 0.36));
+  const [height, setHeight] = useState(() => estimateInitialHeight(maxWidth));
 
   useEffect(() => {
     let raf = 0;
@@ -62,9 +62,14 @@ export default function AuroraTitle({ text = 'AURORA', subtitle = 'GAME TRACKER'
       try {
         const family = getComputedStyle(probeRef.current).fontFamily;
         const subFamily = getComputedStyle(subProbeRef.current).fontFamily;
-        await document.fonts.load(`400 100px ${family}`, text);
-        await document.fonts.load(`500 40px ${subFamily}`, subtitle);
-        await document.fonts.ready;
+        await Promise.race([
+          Promise.all([
+            document.fonts.load(`400 100px ${family}`, text),
+            document.fonts.load(`500 40px ${subFamily}`, subtitle),
+            document.fonts.ready,
+          ]),
+          new Promise((resolve) => setTimeout(resolve, 1500)),
+        ]);
       } catch { /* usa a fonte reserva */ }
       if (cancelled) return;
       startTime = performance.now();
@@ -98,7 +103,6 @@ export default function AuroraTitle({ text = 'AURORA', subtitle = 'GAME TRACKER'
     >
       <h1 className="sr-only">{text}</h1>
       {subtitle && <p className="sr-only">{subtitle}</p>}
-      {/* elemento invisível só para ler a fonte definida em font-logo (tailwind.config.js) */}
       <span ref={probeRef} className="font-logo absolute opacity-0 pointer-events-none" aria-hidden="true">A</span>
       <span ref={subProbeRef} className="font-main absolute opacity-0 pointer-events-none" aria-hidden="true">A</span>
       <canvas ref={canvasRef} aria-hidden="true" className="mx-auto block" />

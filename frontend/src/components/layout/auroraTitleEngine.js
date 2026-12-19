@@ -15,10 +15,10 @@ const easeInOutSine = (p) => -(Math.cos(Math.PI * p) - 1) / 2;
 const sum = (arr) => arr.reduce((a, b) => a + b, 0);
 
 // Linha do tempo (segundos)
-const T0 = 0.9;
-const STAGGER = 0.5;           // intervalo entre as letras do título
-const LAUNCH_SPREAD = 0.35;
-const SUB_STAGGER = 0.11;      // intervalo entre as letras do subtítulo
+const T0 = 0.45;
+const STAGGER = 0.34; // intervalo entre as letras do título
+const LAUNCH_SPREAD = 0.28;
+const SUB_STAGGER = 0.08; // intervalo entre as letras do subtítulo
 const FLARE_DUR = 0.95;
 
 const PALETTES = {
@@ -130,12 +130,12 @@ export function createAuroraEngine({
   glyphs.forEach((g) => {
     if (g.kind === 'title') {
       g.launchBase = T0 + g.k * STAGGER;
-      g.spread = LAUNCH_SPREAD; g.flight = [1.1, 1.6];
-      g.revealAt = g.launchBase + 1.35; g.revealDur = 0.7;
+      g.spread = LAUNCH_SPREAD; g.flight = [0.85, 1.25];
+      g.revealAt = g.launchBase + 1.05; g.revealDur = 0.55;
     } else {
       g.launchBase = subStart + g.k * SUB_STAGGER;
-      g.spread = 0.25; g.flight = [0.9, 1.3];
-      g.revealAt = g.launchBase + 1.0; g.revealDur = 0.6;
+      g.spread = 0.2; g.flight = [0.7, 1.05];
+      g.revealAt = g.launchBase + 0.8; g.revealDur = 0.5;
     }
   });
   const T_FORM = Math.max(...glyphs.map((g) => g.revealAt + g.revealDur));

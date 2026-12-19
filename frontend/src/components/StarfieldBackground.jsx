@@ -10,6 +10,7 @@ export default function StarfieldBackground({
   planet,
   mobileMode = 'balanced',
 }) {
+  const wrapRef = useRef(null);
   const mainRef = useRef(null);
   const auroraRef = useRef(null);
 
@@ -17,21 +18,30 @@ export default function StarfieldBackground({
     let raf = 0;
     let engine = null;
     let resizeTimer = 0;
-    let lastWidth = window.innerWidth;
-    let lastHeight = window.innerHeight;
+    let lastWidth = 0;
+    let lastHeight = 0;
     const start = performance.now();
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+    const getBoxSize = () => {
+      const rect = wrapRef.current?.getBoundingClientRect();
+      return {
+        width: Math.max(1, Math.round(rect?.width || window.innerWidth)),
+        height: Math.max(1, Math.round(rect?.height || window.innerHeight)),
+      };
+    };
+
     const build = () => {
-      if (!mainRef.current || !auroraRef.current) return;
-      lastWidth = window.innerWidth;
-      lastHeight = window.innerHeight;
+      if (!mainRef.current || !auroraRef.current || !wrapRef.current) return;
+      const { width, height } = getBoxSize();
+      lastWidth = width;
+      lastHeight = height;
 
       engine = createCosmos({
         canvas: mainRef.current,
         aurora: auroraRef.current,
-        width: lastWidth,
-        height: lastHeight,
+        width,
+        height,
         dpr: 1,
         mobileMode,
         ...(hole ? { hole } : {}),
@@ -41,7 +51,7 @@ export default function StarfieldBackground({
         ...(planet ? { planet } : {}),
       });
 
-      engine.render(reduced ? 9 : (performance.now() - start) / 1000, true);
+      engine.render(reduced ? 9 : (performance.now() - start) / 1000);
     };
 
     const loop = (now) => {
@@ -54,9 +64,11 @@ export default function StarfieldBackground({
     if (!reduced) raf = requestAnimationFrame(loop);
 
     const onResize = () => {
-      const nextWidth = window.innerWidth;
-      const nextHeight = window.innerHeight;
-      if (nextWidth === lastWidth && Math.abs(nextHeight - lastHeight) < 120) return;
+      const { width: nextWidth, height: nextHeight } = getBoxSize();
+      // No mobile, ignora variações só de altura (barra do navegador abrindo/fechando ou teclado virtual)
+      if (nextWidth === lastWidth && (nextWidth < 768 || Math.abs(nextHeight - lastHeight) < 120)) {
+        return;
+      }
 
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(build, 220);
@@ -74,24 +86,15 @@ export default function StarfieldBackground({
 
   const canvasStyle = {
     position: 'absolute',
-    inset: 0,
+    top: 0,
+    left: 0,
     width: '100%',
     height: '100%',
+    display: 'block',
   };
 
   return (
-    <div
-      aria-hidden="true"
-      className="fixed inset-0 pointer-events-none"
-      style={{
-        zIndex: 0,
-        backgroundColor: '#0c061c',
-        contain: 'strict',
-        transform: 'translate3d(0, 0, 0)',
-        backfaceVisibility: 'hidden',
-        willChange: 'transform',
-      }}
-    >
+    <div ref={wrapRef} aria-hidden="true" className="cosmos-backdrop">
       <canvas ref={auroraRef} style={canvasStyle} />
       <canvas ref={mainRef} style={canvasStyle} />
     </div>

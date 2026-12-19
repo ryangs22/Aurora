@@ -233,12 +233,12 @@ export default function AuthCard() {
   return (
     <div className="w-full max-w-md mx-auto px-0 sm:px-4">
       <motion.div
-        className="relative backdrop-blur-2xl bg-white/[0.04] border border-white/[0.08] rounded-2xl p-5 sm:p-8 shadow-2xl shadow-purple-900/10"
+        className="relative backdrop-blur-lg sm:backdrop-blur-2xl bg-[#100724]/45 sm:bg-white/[0.04] border border-white/[0.08] rounded-2xl p-5 sm:p-8 shadow-2xl shadow-purple-900/10"
         initial={{ opacity: 0, y: 30 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="absolute -inset-1 bg-gradient-to-b from-purple-600/10 via-transparent to-blue-600/5 rounded-2xl blur-xl -z-10" />
+        <div className="hidden sm:block absolute -inset-1 bg-gradient-to-b from-purple-600/10 via-transparent to-blue-600/5 rounded-2xl blur-xl -z-10" />
 
         <AnimatePresence mode="wait">
           {mode === 'login' && (
