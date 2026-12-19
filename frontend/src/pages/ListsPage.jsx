@@ -1,7 +1,6 @@
 import { useState, useMemo, useEffect, memo } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Edit2, Trash2, ListMusic, X, Check, ArrowLeft, GripVertical, Search, Loader2 } from 'lucide-react';
-import {
+import { Plus, Edit2, Trash2, ListMusic, X, Check, ArrowLeft, Move, Search, Loader2 } from 'lucide-react';import {
   DndContext,
   DragOverlay,
   closestCenter,
@@ -136,9 +135,9 @@ const SortableGameItem = memo(function SortableGameItem({ game, libraryEntry, on
         onContextMenu={(e) => e.preventDefault()}
         aria-label={`Reordenar ${game.title}`}
         style={HANDLE_STYLE}
-        className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-20 flex items-center justify-center w-11 h-11 sm:w-8 sm:h-8 rounded-xl bg-black/75 sm:bg-black/60 border border-white/15 sm:border-transparent text-white/85 sm:text-white/25 hover:text-white sm:backdrop-blur-md opacity-100 sm:opacity-0 sm:group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity cursor-grab active:cursor-grabbing select-none"
+        className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-20 flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-black/75 sm:bg-black/60 border border-white/15 sm:border-transparent text-white/85 sm:text-white/25 hover:text-white sm:backdrop-blur-md opacity-100 sm:opacity-0 sm:group-hover/item:opacity-100 focus-visible:opacity-100 transition-opacity cursor-grab active:cursor-grabbing select-none before:content-[''] before:absolute before:-inset-1.5 sm:before:inset-0"
       >
-        <GripVertical className="w-5 h-5 sm:w-4 sm:h-4 pointer-events-none" />
+        <Move className="w-3.5 h-3.5 sm:w-4 sm:h-4 pointer-events-none" />
       </button>
       <GameCard
         game={game}
