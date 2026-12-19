@@ -276,6 +276,7 @@ async def _cached_igdb_post(endpoint: str, query: str):
 
 
 # --- Conversão IGDB -> formato que o frontend já usa ---
+# --- Conversão IGDB -> formato que o frontend já usa ---
 GENRE_MAP = {
     "Role-playing (RPG)": "RPG",
     "Hack and slash/Beat 'em up": "Action",
@@ -325,6 +326,61 @@ def _unique(items):
             seen.add(i)
             out.append(i)
     return out
+
+
+# --- Cache de 24h para catálogos de plataformas e gêneros (só consultados quando o filtro é usado) ---
+META_CACHE_TTL_SECONDS = 24 * 3600
+_meta_cache: dict = {}
+_meta_lock = asyncio.Lock()
+
+
+async def _get_platform_family_ids() -> dict[str, list[int]]:
+    now = time.time()
+    async with _meta_lock:
+        entry = _meta_cache.get("platforms")
+        if entry and now - entry[0] <= META_CACHE_TTL_SECONDS:
+            return entry[1]
+        try:
+            family_map: dict[str, list[int]] = {}
+            offset = 0
+            while True:
+                batch = await _igdb_post(
+                    "platforms",
+                    f"fields id, name; limit 500; offset {offset};",
+                )
+                for p in batch:
+                    fam = _platform_family(p.get("name", ""))
+                    family_map.setdefault(fam, []).append(int(p["id"]))
+                if len(batch) < 500:
+                    break
+                offset += 500
+            _meta_cache["platforms"] = (time.time(), family_map)
+            return family_map
+        except HTTPException:
+            if entry:
+                return entry[1]
+            raise
+
+
+async def _get_genre_catalog() -> list[tuple[int, str]]:
+    now = time.time()
+    async with _meta_lock:
+        entry = _meta_cache.get("genres")
+        if entry and now - entry[0] <= META_CACHE_TTL_SECONDS:
+            return entry[1]
+        try:
+            batch = await _igdb_post("genres", "fields id, name; limit 100;")
+            catalog = [
+                (int(g["id"]), GENRE_MAP.get(g.get("name"), g.get("name", "")))
+                for g in batch
+                if g.get("id") is not None and g.get("name")
+            ]
+            _meta_cache["genres"] = (time.time(), catalog)
+            return catalog
+        except HTTPException:
+            if entry:
+                return entry[1]
+            raise
 
 
 def _normalize_game(g: dict) -> dict:
@@ -400,16 +456,23 @@ def _build_query(where=None, sort_clause=None, search_text=None, limit=40, offse
 @app.get("/api/games")
 async def list_games(
     search: str = None,
-    sort: str = "popular",           # popular | rating | newest
-    date_from: str = None,           # AAAA-MM-DD
-    date_to: str = None,             # AAAA-MM-DD
-    min_rating: int = None,          # 0-100 (escala da IGDB)
-    min_votes: int = None,           # mínimo de avaliações (evita jogos obscuros com nota alta)
+    sort: str = "popular",                           # popular | rating | newest
+    date_from: str = None,                           # AAAA-MM-DD
+    date_to: str = None,                             # AAAA-MM-DD
+    min_rating: int = None,                          # 0-100 (escala da IGDB, mantido para o explorar)
+    min_votes: int = None,                           # mínimo de avaliações
+    rating_val: float = Query(None, ge=0, le=5),     # 0-5 (escala exibida no app)
+    rating_op: str = "eq",                           # eq (=) | lt (<) | gt (>)
+    platforms: str = None,                           # ex.: "PC,Xbox" (lógica E entre famílias)
+    genres: str = None,                              # ex.: "Action,RPG" (lógica E entre gêneros)
+    years: str = None,                               # ex.: "2024,1998" (lógica OU entre anos)
     page: int = Query(1, ge=1, le=100),
     page_size: int = Query(40, ge=1, le=50),
 ):
     if sort not in SORT_OPTIONS:
         raise HTTPException(status_code=400, detail=f"sort deve ser um de: {', '.join(SORT_OPTIONS)}")
+    if rating_op not in ("eq", "lt", "gt"):
+        raise HTTPException(status_code=400, detail="rating_op deve ser um de: eq, lt, gt")
 
     # Fora DLCs/expansões e edições alternativas
     where = ["parent_game = null", "version_parent = null"]
@@ -423,15 +486,74 @@ async def list_games(
     if min_votes is not None:
         where.append(f"total_rating_count >= {int(min_votes)}")
 
+    # Filtro por nota da comunidade (escala 0-5, faixa de 1 casa decimal exibida na tela)
+    if rating_val is not None:
+        where.append("total_rating != null")
+        target = round(float(rating_val), 1)
+        lo_100 = round((target - 0.05) * 20, 4)
+        hi_100 = round((target + 0.05) * 20, 4)
+
+        if rating_op == "eq":
+            where.append(f"total_rating >= {max(0.0, lo_100):g}")
+            if hi_100 >= 100.0:
+                where.append("total_rating <= 100")
+            else:
+                where.append(f"total_rating < {hi_100:g}")
+        elif rating_op == "lt":
+            if lo_100 <= 0.0:
+                return {"results": [], "count": 0}
+            where.append(f"total_rating < {lo_100:g}")
+        elif rating_op == "gt":
+            if hi_100 > 100.0:
+                return {"results": [], "count": 0}
+            where.append(f"total_rating >= {hi_100:g}")
+
+    # Filtro por anos de lançamento (OU entre anos)
+    if years:
+        raw_years = _unique([y.strip() for y in years.split(",") if y.strip()])
+        parsed_years = []
+        for y in raw_years:
+            if not (y.isdigit() and len(y) == 4):
+                raise HTTPException(status_code=400, detail=f"Ano inválido: {y} (use AAAA)")
+            yr = int(y)
+            if 1950 <= yr <= 2100:
+                parsed_years.append(yr)
+        if raw_years and not parsed_years:
+            return {"results": [], "count": 0}
+        if parsed_years:
+            ranges = [
+                f"(first_release_date >= {_to_unix(f'{yr}-01-01')} & first_release_date <= {_to_unix(f'{yr}-12-31', end_of_day=True)})"
+                for yr in parsed_years
+            ]
+            where.append(ranges[0] if len(ranges) == 1 else f"({' | '.join(ranges)})")
+
+    # Filtro por gêneros (E entre termos; OU entre subgêneros IGDB mapeados para o mesmo nome)
+    if genres:
+        req_genres = _unique([g.strip().lower() for g in genres.split(",") if g.strip()])
+        if req_genres:
+            catalog = await _get_genre_catalog()
+            for term in req_genres:
+                ids = [gid for gid, gname in catalog if term in gname.lower()]
+                if not ids:
+                    return {"results": [], "count": 0}
+                where.append(f"genres = ({','.join(str(i) for i in ids)})")
+
+    # Filtro por sistemas/plataformas (E entre famílias selecionadas; OU dentro da mesma família)
+    if platforms:
+        req_platforms = _unique([p.strip() for p in platforms.split(",") if p.strip()])
+        if req_platforms:
+            family_map = await _get_platform_family_ids()
+            lookup = {k.lower(): v for k, v in family_map.items()}
+            for plat in req_platforms:
+                ids = lookup.get(plat.lower())
+                if not ids:
+                    return {"results": [], "count": 0}
+                where.append(f"platforms = ({','.join(str(i) for i in ids)})")
+
     offset = (page - 1) * page_size
     clean_search = _clean_term(search)[:100] if search else ""
 
     # ---------- BUSCA POR TEXTO ----------
-    # A busca nativa da IGDB ("search") só casa palavras inteiras: "assass" não acha nada.
-    # 2 soluções para contornar isso, combinadas:
-    #  A) "contém": cada palavra digitada precisa estar no nome (aceita pedaço, ex: "assass", "cre"),
-    #     ordenada por popularidade;
-    #  B) busca nativa por relevância (cobre casos como "assassins" -> "Assassin’s", erros leves etc.).
     if clean_search:
         words = [w for w in clean_search.split() if w][:5]
         contains = [f'name ~ *"{w}"*' for w in words]
@@ -464,7 +586,7 @@ async def list_games(
         results = [_normalize_game(g) for g in merged[:page_size]]
         return {"results": results, "count": len(results)}
 
-    # ---------- LISTAGENS (explorar, trending, top) ----------
+    # ---------- LISTAGENS (explorar, trending, top e filtros) ----------
     if sort == "rating":
         where.append("total_rating != null")
     elif sort == "popular":
@@ -477,18 +599,6 @@ async def list_games(
     raw = await _cached_igdb_post("games", query)
     results = [_normalize_game(g) for g in raw]
     return {"results": results, "count": len(results)}
-
-
-@app.get("/api/games/{game_id}")
-async def game_details(game_id: str):
-    if not game_id.isdigit():
-        raise HTTPException(status_code=400, detail="ID de jogo inválido.")
-
-    query = f"fields {GAME_FIELDS}; where id = {int(game_id)}; limit 1;"
-    raw = await _cached_igdb_post("games", query)
-    if not raw:
-        raise HTTPException(status_code=404, detail="Jogo não encontrado na IGDB.")
-    return _normalize_game(raw[0])
 
 
 # ==========================================

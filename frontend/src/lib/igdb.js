@@ -104,7 +104,6 @@ export const getExploreGames = async () => {
     const data = await requestApi(buildPath(randomPage));
     const results = (data.results || []).map(formatGameInfo);
     if (results.length > 0 || randomPage === 1) return results;
-    // página sorteada veio vazia: volta para a primeira
     const fallback = await requestApi(buildPath(1));
     return (fallback.results || []).map(formatGameInfo);
   } catch (error) {
@@ -121,13 +120,46 @@ export const getExploreGames = async () => {
   }
 };
 
-export const searchGames = async (query) => {
-  if (!query) return [];
+export const getFilteredGames = async ({
+  query = '',
+  genres = [],
+  years = [],
+  platforms = [],
+  ratingVal = null,
+  ratingOp = 'eq',
+  sort = 'popular',
+  page = 1,
+  pageSize = 40,
+} = {}) => {
+  const params = new URLSearchParams();
+  params.set('sort', sort);
+  params.set('page', String(page));
+  params.set('page_size', String(pageSize));
+
+  const trimmed = query.trim();
+  if (trimmed) params.set('search', trimmed);
+  if (genres.length) params.set('genres', genres.join(','));
+
+  const validYears = years.filter((y) => /^\d{4}$/.test(String(y)));
+  if (validYears.length) params.set('years', validYears.join(','));
+
+  if (platforms.length) params.set('platforms', platforms.join(','));
+
+  if (ratingVal !== null && Number.isFinite(ratingVal)) {
+    params.set('rating_val', ratingVal.toFixed(1));
+    params.set('rating_op', ratingOp);
+  }
+
   try {
-    const data = await requestApi(`?search=${encodeURIComponent(query)}&page_size=40`);
+    const data = await requestApi(`?${params.toString()}`);
     return (data.results || []).map(formatGameInfo);
   } catch (error) {
-    console.error('Erro ao pesquisar jogos:', error);
+    console.error('Erro ao buscar jogos com filtros:', error);
     return [];
   }
+};
+
+export const searchGames = async (query) => {
+  if (!query) return [];
+  return getFilteredGames({ query });
 };
